@@ -17,7 +17,8 @@ struct SearchView: View {
                     PagedFooter(loader: loader, emptyText: "По запросу «\(loader.key ?? "")» ничего не найдено")
                 }
             }
-            .padding(28)
+            .padding(.horizontal, Metrics.margin)
+            .padding(.vertical, 24)
         }
         .navigationTitle("Поиск")
         .searchable(text: $query, placement: .toolbar, prompt: "Фильмы, сериалы, мультфильмы")

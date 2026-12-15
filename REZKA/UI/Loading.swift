@@ -73,22 +73,27 @@ struct SkeletonShelf: View {
 
 /// An empty poster with two lines for its title.
 struct SkeletonPoster: View {
-    var width: CGFloat = Metrics.posterWidth
+    /// Nil fills the width it is given, like a poster in a stretching grid.
+    var width: CGFloat? = Metrics.posterWidth
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(Brand.placeholder)
-                .frame(width: width, height: width * 1.5)
+                .frame(width: width, height: width.map { $0 * 1.5 })
+                .aspectRatio(2 / 3, contentMode: .fit)
                 .shimmer()
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(Brand.panel)
-                .frame(width: width * 0.8, height: 12)
+                .frame(height: 12)
+                .padding(.trailing, 30)
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(Brand.panel)
-                .frame(width: width * 0.5, height: 10)
+                .frame(height: 10)
+                .padding(.trailing, 80)
         }
+        .frame(width: width)
     }
 }
 
@@ -168,7 +173,7 @@ struct SkeletonGrid: View {
     var body: some View {
         LazyVGrid(columns: MediaGrid.columns, alignment: .leading, spacing: Metrics.gridRowSpacing) {
             ForEach(0..<count, id: \.self) { _ in
-                SkeletonPoster()
+                SkeletonPoster(width: nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

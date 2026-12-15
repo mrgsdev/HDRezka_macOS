@@ -252,15 +252,18 @@ extension View {
 
 struct PosterCard: View {
     let item: MediaItem
-    var width: CGFloat = Metrics.posterWidth
+    /// Nil fills the width it is given, as in a grid whose columns stretch with the window.
+    var width: CGFloat? = Metrics.posterWidth
     /// Shown on right-click; no menu when empty.
     var actions: [CardAction] = []
 
     var body: some View {
         NavigationLink(value: item) {
             VStack(alignment: .leading, spacing: 10) {
-                PosterImage(url: item.posterURL)
-                    .frame(width: width, height: width * 1.5)
+                Color.clear
+                    .frame(width: width, height: width.map { $0 * 1.5 })
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay { PosterImage(url: item.posterURL) }
                     .overlay(alignment: .bottomLeading) {
                         if let badge = item.badge {
                             // On the poster itself, so white in both themes, over a shade that keeps it readable.
@@ -294,6 +297,7 @@ struct PosterCard: View {
                 .padding(.horizontal, 2)
             }
             .frame(width: width, alignment: .leading)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -463,7 +467,8 @@ struct MediaGrid: View {
     @State private var extraPages = 0
     private static let maxExtraPages = 6
 
-    static let columns = [GridItem(.adaptive(minimum: Metrics.posterWidth, maximum: Metrics.posterWidth), spacing: Metrics.posterGap, alignment: .top)]
+    /// As many columns as fit, stretched to the window's width so no gap is left on the right.
+    static let columns = [GridItem(.adaptive(minimum: Metrics.posterWidth, maximum: Metrics.posterWidth * 1.3), spacing: Metrics.posterGap, alignment: .top)]
 
     var body: some View {
         Group {
@@ -472,7 +477,7 @@ struct MediaGrid: View {
             } else {
                 LazyVGrid(columns: Self.columns, alignment: .leading, spacing: Metrics.gridRowSpacing) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
-                        PosterCard(item: item, actions: actions(item))
+                        PosterCard(item: item, width: nil, actions: actions(item))
                             // A wave along each row; a row further down comes as the page scrolls to it.
                             .reveal(delay: Motion.stagger(index % 8, step: 0.035))
                             .onAppear {
