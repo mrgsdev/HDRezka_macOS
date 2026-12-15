@@ -197,7 +197,7 @@ struct OnboardingView: View {
         .background {
             ZStack {
                 Brand.background
-                RadialGradient(colors: [Color.accentColor.opacity(0.28), .clear], center: UnitPoint(x: 0.22, y: 0.4), startRadius: 0, endRadius: 420)
+                RadialGradient(colors: [Brand.rose.opacity(0.26), .clear], center: UnitPoint(x: 0.22, y: 0.4), startRadius: 0, endRadius: 420)
             }
         }
         .onAppear {
@@ -239,9 +239,9 @@ struct OnboardingView: View {
                 HStack(alignment: .top, spacing: 14) {
                     Image(systemName: feature.symbol)
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Brand.rose)
                         .frame(width: 36, height: 36)
-                        .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Brand.rose.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(feature.title)
                             .font(.headline)
@@ -264,10 +264,10 @@ struct OnboardingView: View {
                 .padding(.leading, 20)
                 .padding(.trailing, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Brand.panel, in: RoundedRectangle(cornerRadius: 12))
+                .surface(cornerRadius: Radius.card)
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(Color.accentColor)
+                        .fill(Brand.roseGradient)
                         .frame(width: 4)
                         .padding(.vertical, 12)
                         .padding(.leading, 8)
@@ -279,7 +279,7 @@ struct OnboardingView: View {
                 ForEach(Self.disclaimer, id: \.self) { line in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(verbatim: "•")
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Brand.rose)
                         Text(line)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -291,28 +291,30 @@ struct OnboardingView: View {
                 Link(destination: URL(string: "https://rezka.ag/rules/")!) {
                     Label("Правила сайта HDrezka", systemImage: "doc.text")
                 }
+                .buttonStyle(.plain)
                 Button {
                     openWindow(id: "legal")
                 } label: {
                     Label("Отказ от ответственности и лицензии…", systemImage: "info.circle")
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.plain)
             }
-            .font(.callout)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(Brand.rose)
         }
     }
 
     /// Two tilted tiles behind the page's picture, with its labels floating round them.
     private func art(_ page: Page) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 40)
-                .fill(LinearGradient(colors: [Color.accentColor.opacity(0.45), Color.accentColor.opacity(0.08)],
+            RoundedRectangle(cornerRadius: 40, style: .continuous)
+                .fill(LinearGradient(colors: [Brand.rose.opacity(0.5), Brand.rose.opacity(0.08)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 210, height: 210)
                 .rotationEffect(.degrees(-9))
-            RoundedRectangle(cornerRadius: 40)
-                .fill(Brand.panel)
-                .overlay(RoundedRectangle(cornerRadius: 40).strokeBorder(Brand.stroke))
+            RoundedRectangle(cornerRadius: 40, style: .continuous)
+                .fill(Brand.surface)
+                .overlay(RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(Brand.stroke))
                 .frame(width: 210, height: 210)
                 .rotationEffect(.degrees(6))
                 .shadow(color: .black.opacity(0.25), radius: 20, y: 10)
@@ -326,9 +328,8 @@ struct OnboardingView: View {
             case let .symbol(name):
                 Image(systemName: name)
                     .font(.system(size: 80, weight: .semibold))
-                    .foregroundStyle(LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.6)],
-                                                    startPoint: .top, endPoint: .bottom))
-                    .shadow(color: Color.accentColor.opacity(0.4), radius: 18)
+                    .foregroundStyle(Brand.roseGradient)
+                    .shadow(color: Brand.rose.opacity(0.45), radius: 18)
             case let .medal(id):
                 if let medal = Achievement.all.first(where: { $0.id == id })?.medal {
                     MedalView(medal: medal, size: 170)
@@ -359,22 +360,23 @@ struct OnboardingView: View {
             HStack(spacing: 6) {
                 ForEach(Self.pages) { item in
                     Capsule()
-                        .fill(item.id == index ? Color.accentColor : Color.secondary.opacity(0.35))
+                        .fill(item.id == index ? AnyShapeStyle(Brand.roseGradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
                         .frame(width: item.id == index ? 22 : 8, height: 8)
                         .onTapGesture { go(to: item.id) }
                 }
             }
-            .animation(.easeOut(duration: 0.25), value: index)
+            .animation(Motion.hover, value: index)
             Spacer()
             if index > 0 {
                 Button("Назад") { go(to: index - 1) }
-                    .controlSize(.large)
+                    .buttonStyle(GlassButtonStyle())
+                    .transition(.opacity)
             }
             Button(isLast ? "Начать" : "Далее") {
                 if isLast { finish() } else { go(to: index + 1) }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(PrimaryButtonStyle())
+            .frame(minWidth: 110)
             .keyboardShortcut(.defaultAction)
         }
     }
