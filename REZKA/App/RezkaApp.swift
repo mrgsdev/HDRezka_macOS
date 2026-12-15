@@ -197,6 +197,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut("8")
             Button("Итоги") { Router.shared.selection = .stats }
                 .keyboardShortcut("9")
+            Divider()
+            Button("Настроить боковое меню…") {
+                showMainWindow()
+                Router.shared.showsSidebarEditor = true
+            }
         }
     }
 }

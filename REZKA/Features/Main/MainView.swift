@@ -3,6 +3,7 @@ import SwiftUI
 /// Sidebar with the site's sections and a navigation stack per section, like the tvOS tab sidebar.
 struct MainView: View {
     @State private var router = Router.shared
+    @State private var layout = SidebarLayout.shared
     // Kept here so switching sections does not reload these screens.
     @State private var home = HomeModel()
     @State private var collections = CollectionsModel()
@@ -15,20 +16,15 @@ struct MainView: View {
         @Bindable var router = router
         NavigationSplitView {
             List(selection: $router.selection) {
-                Section {
-                    row(.home, "Главная", "house")
-                    row(.search, "Поиск", "magnifyingglass")
-                    row(.roulette, "Что посмотреть?", "dice")
-                }
-                Section("Каталог") {
-                    ForEach(CatalogSection.allCases) { section in
-                        row(.section(section), LocalizedStringKey(section.title), section.systemImage)
+                ForEach(SidebarGroup.allCases) { group in
+                    // A group with everything hidden goes, header and all.
+                    if !layout.items(in: group).isEmpty {
+                        if let title = group.title {
+                            Section(title) { rows(in: group) }
+                        } else {
+                            Section { rows(in: group) }
+                        }
                     }
-                }
-                Section("Моё") {
-                    row(.collections, "Подборки", "square.stack")
-                    row(.bookmarks, "Закладки", "bookmark")
-                    row(.stats, "Итоги", "chart.bar.xaxis")
                 }
             }
             .safeAreaInset(edge: .top) {
@@ -61,11 +57,17 @@ struct MainView: View {
             .background(Brand.background)
         }
         .sheet(isPresented: $router.showsOnboarding) { OnboardingView() }
+        .sheet(isPresented: $router.showsSidebarEditor) { SidebarEditor() }
         .onAppear {
             if !onboardingSeen { router.showsOnboarding = true }
             openPendingTitle()
         }
         .onChange(of: router.pendingTitle) { openPendingTitle() }
+        // The open section was just hidden: the sidebar's first item takes its place.
+        .onChange(of: layout.hidden) { old, new in
+            guard let item = router.selection, new.contains(item), !old.contains(item) else { return }
+            router.selection = layout.visibleItems.first
+        }
     }
 
     /// Shows a title asked for from outside (the widget) on top of Home.
@@ -77,8 +79,21 @@ struct MainView: View {
         paths[.home] = path
     }
 
-    private func row(_ item: SidebarItem, _ title: LocalizedStringKey, _ icon: String) -> some View {
-        Label(title, systemImage: icon).tag(item)
+    /// Dragging a row reorders its group; the hidden items keep their places between the others.
+    private func rows(in group: SidebarGroup) -> some View {
+        ForEach(layout.items(in: group), id: \.self) { row($0) }
+            .onMove { layout.move(in: group, from: $0, to: $1, includingHidden: false) }
+    }
+
+    private func row(_ item: SidebarItem) -> some View {
+        Label(item.title, systemImage: item.systemImage)
+            .tag(item)
+            .contextMenu {
+                Button("Скрыть из бокового меню") { layout.setHidden(item, true) }
+                    .disabled(!layout.canHide(item))
+                Divider()
+                Button("Настроить боковое меню…") { router.showsSidebarEditor = true }
+            }
     }
 
     private func path(for item: SidebarItem) -> Binding<NavigationPath> {

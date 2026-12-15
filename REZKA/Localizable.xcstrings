@@ -7267,6 +7267,66 @@
           }
         }
       }
+    },
+    "Скрыть из бокового меню": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide from Sidebar"
+          }
+        }
+      }
+    },
+    "Настроить боковое меню…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customize Sidebar…"
+          }
+        }
+      }
+    },
+    "Боковое меню": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar"
+          }
+        }
+      }
+    },
+    "Перетащите раздел, чтобы поменять порядок. Скрытый раздел останется в меню «Разделы» и откроется по горячей клавише.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag a section to change the order. A hidden section stays in the Sections menu and still opens with its keyboard shortcut."
+          }
+        }
+      }
+    },
+    "Вернуть как было": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Defaults"
+          }
+        }
+      }
+    },
+    "Хотя бы один раздел должен остаться в боковом меню": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one section has to stay in the sidebar"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
