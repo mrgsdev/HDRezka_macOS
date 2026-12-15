@@ -60,6 +60,10 @@ struct MainView: View {
         .sheet(isPresented: $router.showsSidebarEditor) { SidebarEditor() }
         .onAppear {
             if !onboardingSeen { router.showsOnboarding = true }
+            // Hidden in Settings while this window was closed; a title from the widget still opens on Home.
+            if router.pendingTitle == nil, let item = router.selection, layout.isHidden(item) {
+                router.selection = layout.visibleItems.first
+            }
             openPendingTitle()
         }
         .onChange(of: router.pendingTitle) { openPendingTitle() }

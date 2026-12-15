@@ -19,8 +19,6 @@ struct ParentalSection: View {
             } else {
                 Button("Включить детский режим…") { sheet = .setup }
             }
-        } header: {
-            Text("Детский режим")
         } footer: {
             Text("Скрывает фильмы и сериалы старше выбранного возраста и отзывы, не даёт их смотреть. Изменить или выключить его можно только с PIN-кодом.")
                 .foregroundStyle(.secondary)

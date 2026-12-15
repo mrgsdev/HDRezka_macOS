@@ -1,7 +1,8 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// "Настроить боковое меню…": every item with a checkbox, hidden ones too, so they can come back.
-/// Rows are dragged to reorder, within their group as in the sidebar.
+/// Rows are dragged to reorder, within their group as in the sidebar. Settings has the same rows.
 struct SidebarEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var layout = SidebarLayout.shared
@@ -47,28 +48,71 @@ struct SidebarEditor: View {
     }
 }
 
-/// One group's items with checkboxes; dragging a row reorders the group.
+/// One group's items with a way to hide each; dragging a row reorders the group.
 struct SidebarGroupRows: View {
+    enum Style {
+        /// Checkbox first, like Finder's sidebar settings: for the sheet.
+        case checkboxes
+        /// Switch last, like the other rows of Settings.
+        case switches
+    }
+
     let group: SidebarGroup
+    var style = Style.checkboxes
     @State private var layout = SidebarLayout.shared
 
     var body: some View {
-        ForEach(layout.items(in: group, includingHidden: true), id: \.self) { row($0) }
-            .onMove { layout.move(in: group, from: $0, to: $1, includingHidden: true) }
+        let items = layout.items(in: group, includingHidden: true)
+        switch style {
+        case .checkboxes:
+            ForEach(items, id: \.self) { row($0) }
+                .onMove { layout.move(in: group, from: $0, to: $1, includingHidden: true) }
+        case .switches:
+            // A Form ignores `onMove`, so these rows are dragged by hand.
+            ForEach(items, id: \.self) { item in
+                row(item)
+                    .contentShape(Rectangle())
+                    .onDrag {
+                        SidebarDrag.item = item
+                        let provider = NSItemProvider()
+                        provider.registerDataRepresentation(forTypeIdentifier: UTType.sidebarItem.identifier, visibility: .ownProcess) { completion in
+                            completion(Data(item.title.utf8), nil)
+                            return nil
+                        }
+                        return provider
+                    }
+                    .onDrop(of: [.sidebarItem], delegate: RowDrop(target: item, group: group))
+            }
+        }
     }
 
+    @ViewBuilder
     private func row(_ item: SidebarItem) -> some View {
-        HStack(spacing: 10) {
-            // Only the checkbox is disabled for the last item showing, so the row still drags.
-            Toggle(item.title, isOn: isShown(item))
-                .labelsHidden()
-                .disabled(!layout.canHide(item))
-            label(item)
-            Spacer()
-            handle
+        switch style {
+        case .checkboxes:
+            HStack(spacing: 10) {
+                // Only the checkbox is disabled for the last item showing, so the row still drags.
+                Toggle(item.title, isOn: isShown(item))
+                    .labelsHidden()
+                    .disabled(!layout.canHide(item))
+                label(item)
+                Spacer()
+                handle
+            }
+            .padding(.vertical, 2)
+            .help(lastItemHint(item))
+        case .switches:
+            // The Form lays the switch out itself, as in the other rows of Settings. A switch with its
+            // label hidden instead is one VoiceOver cannot flip.
+            Toggle(isOn: isShown(item)) {
+                HStack(spacing: 10) {
+                    handle
+                    label(item)
+                }
+            }
+            .disabled(!layout.canHide(item))
+            .help(lastItemHint(item))
         }
-        .padding(.vertical, 2)
-        .help(lastItemHint(item))
     }
 
     private func isShown(_ item: SidebarItem) -> Binding<Bool> {
@@ -90,5 +134,49 @@ struct SidebarGroupRows: View {
     private var handle: some View {
         Image(systemName: "line.3.horizontal")
             .foregroundStyle(.tertiary)
+    }
+}
+
+extension UTType {
+    /// A row dragged in Settings. The app's own type, so text dragged in from elsewhere is not taken for one.
+    static let sidebarItem = UTType(exportedAs: "com.mrgsdev.hdrezkamac.sidebar-item")
+}
+
+/// The row being dragged in Settings, whatever its group. Every drag there sets it before it starts,
+/// so one dropped outside the rows leaves nothing that a later drag could pick up.
+@MainActor
+private enum SidebarDrag {
+    static var item: SidebarItem?
+}
+
+/// Moves the dragged row into the place of the row under the pointer, as it passes over it.
+@MainActor
+private struct RowDrop: DropDelegate {
+    let target: SidebarItem
+    let group: SidebarGroup
+
+    /// Items move only within their own group, as in the sidebar.
+    func validateDrop(info: DropInfo) -> Bool {
+        SidebarDrag.item?.group == group
+    }
+
+    func dropEntered(info: DropInfo) {
+        let layout = SidebarLayout.shared
+        let items = layout.items(in: group, includingHidden: true)
+        guard let dragged = SidebarDrag.item, dragged != target,
+              let from = items.firstIndex(of: dragged),
+              let to = items.firstIndex(of: target) else { return }
+        withAnimation {
+            layout.move(in: group, from: [from], to: to > from ? to + 1 : to, includingHidden: true)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: validateDrop(info: info) ? .move : .forbidden)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        SidebarDrag.item = nil
+        return true
     }
 }

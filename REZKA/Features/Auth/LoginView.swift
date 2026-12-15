@@ -76,7 +76,7 @@ struct LoginView: View {
                 .loginField()
                 .padding(.top, 14)
 
-            Text(SettingsView.mirrorHint)
+            Text(GeneralSettingsView.mirrorHint)
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.45))
                 .multilineTextAlignment(.center)
