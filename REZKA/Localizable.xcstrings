@@ -3641,12 +3641,12 @@
         }
       }
     },
-    "Отзывы (%lld)": {
+    "Отзывы": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reviews (%lld)"
+            "value": "Reviews"
           }
         }
       }

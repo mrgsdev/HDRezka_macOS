@@ -386,10 +386,16 @@ struct DetailsView: View {
                     Label(model.translator?.name ?? String(localized: "Озвучка"), systemImage: model.translator?.isPremium == true ? "crown.fill" : "waveform")
                 }
                 .menuStyle(.button)
+                .buttonStyle(GlassButtonStyle(isMenu: true))
                 .fixedSize()
                 .help("Озвучка")
             } else if let translator = model.translator {
-                StatusPill(verbatim: translator.name, systemImage: "waveform")
+                // The only dub: said, not offered as a choice.
+                Label(translator.name, systemImage: "waveform")
+                    .labelStyle(PillLabelStyle())
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(height: 38)
             }
 
             if details.hasTrailer, model.isAllowed {
@@ -461,6 +467,7 @@ struct DetailsView: View {
                   systemImage: model.bookmarkedIn.isEmpty ? "bookmark" : "bookmark.fill")
         }
         .menuStyle(.button)
+        .buttonStyle(GlassButtonStyle(isMenu: true))
         .fixedSize()
     }
 }

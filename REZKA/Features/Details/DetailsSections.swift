@@ -1,13 +1,24 @@
 import SwiftUI
 
-/// A section title in the details page, aligned with the header.
-private struct SectionTitle: View {
-    let text: LocalizedStringKey
+/// A row of seasons to pick from, as chips: every season in view, the chosen one in rose.
+struct SeasonChips<ID: Hashable>: View {
+    let seasons: [(id: ID, title: String)]
+    @Binding var selection: ID
 
     var body: some View {
-        Text(text)
-            .font(.title2.bold())
-            .padding(.horizontal, 28)
+        FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(seasons, id: \.id) { season in
+                let isSelected = season.id == selection
+                Button {
+                    selection = season.id
+                } label: {
+                    Text(season.title)
+                }
+                .buttonStyle(ChipButtonStyle(isSelected: isSelected))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .animation(Motion.hover, value: selection)
     }
 }
 
@@ -26,9 +37,15 @@ struct DubPopularityLink: View {
     @State private var overTable = false
 
     var body: some View {
-        Button("Не можешь выбрать озвучку?") { isShown.toggle() }
-            .buttonStyle(.link)
-            .controlSize(.regular)
+        Button { isShown.toggle() } label: {
+            Text("Не можешь выбрать озвучку?")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Brand.rose)
+                .underline(overLink, color: Brand.rose.opacity(0.6))
+                .frame(height: 38)
+                .contentShape(Rectangle())
+        }
+            .buttonStyle(.plain)
             .onHover { inside in
                 overLink = inside
                 hoverChanged()
@@ -111,12 +128,12 @@ private struct DubPopularityTable: View {
             .padding(.vertical, 5)
             .background(alignment: .leading) {
                 GeometryReader { proxy in
-                    Color.accentColor.opacity(0.35)
+                    LinearGradient(colors: [Brand.rose.opacity(0.22), Brand.rose.opacity(0.42)], startPoint: .leading, endPoint: .trailing)
                         .frame(width: proxy.size.width * min(max(entry.percent, 0), 100) / 100)
                 }
             }
             .background(Brand.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -264,37 +281,44 @@ struct EpisodesSection: View {
     let details: MediaDetails
     @Environment(WatchProgressStore.self) private var progress
 
-    private let columns = [GridItem(.adaptive(minimum: 190, maximum: 220), spacing: 16, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 200, maximum: 240), spacing: 16, alignment: .top)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 16) {
-                SectionTitle(text: "Серии")
-                    .padding(.trailing, -28)
-                if model.seasons.count > 1 {
-                    Picker("Сезон", selection: Binding(
-                        get: { model.selectedSeason?.id ?? "" },
-                        set: { model.selectedSeasonId = $0 }
-                    )) {
-                        ForEach(model.seasons) { Text($0.title).tag($0.id) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                } else if let season = model.selectedSeason {
-                    Text(season.title).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            SectionHeader(Text("Серии")) {
+                if model.seasons.count == 1, let season = model.selectedSeason {
+                    Text(season.title)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .padding(.leading, 28)
+            if model.seasons.count > 1 {
+                SeasonChips(
+                    seasons: model.seasons.map { ($0.id, $0.title) },
+                    selection: Binding(
+                        get: { model.selectedSeason?.id ?? "" },
+                        set: { model.selectedSeasonId = $0 }
+                    )
+                )
+            }
 
             if model.isLoadingEpisodes {
-                ProgressView().padding(.horizontal, 28)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    ForEach(0..<6, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                            .fill(Brand.placeholder)
+                            .frame(height: 118)
+                            .shimmer()
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                    }
+                }
+                .accessibilityHidden(true)
             } else if let error = model.episodesError {
                 Text(error.localizedDescription)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 28)
             } else if let season = model.selectedSeason {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                    ForEach(season.episodes) { episode in
+                    ForEach(Array(season.episodes.enumerated()), id: \.element.id) { index, episode in
                         let scheduled = model.scheduleEpisode(for: episode)
                         EpisodeCard(
                             episode: episode,
@@ -304,14 +328,19 @@ struct EpisodesSection: View {
                         ) {
                             model.play(episode: episode)
                         }
+                        .reveal(delay: Motion.stagger(index, step: 0.025, cap: 16))
                     }
                 }
-                .padding(.horizontal, 28)
+                // A new season's cards come in afresh.
+                .id(season.id)
             }
         }
+        .padding(.horizontal, Metrics.margin)
     }
 }
 
+/// An episode as a wide tile: its name at the foot, a play mark that grows under the pointer, and
+/// a rose line for how far it was watched.
 private struct EpisodeCard: View {
     let episode: Episode
     let entry: WatchProgressStore.Entry?
@@ -321,37 +350,63 @@ private struct EpisodeCard: View {
     var onToggleWatched: (() -> Void)? = nil
     let action: () -> Void
 
+    @State private var isHovered = false
+
+    private var isFinished: Bool { entry?.isFinished == true || isWatched }
+
     var body: some View {
         Button(action: action) {
             ZStack(alignment: .bottomLeading) {
                 Brand.placeholder
+                // A faint rose light from the corner, stronger under the pointer.
+                RadialGradient(colors: [Brand.rose.opacity(isHovered ? 0.35 : 0.12), .clear], center: .topTrailing, startRadius: 0, endRadius: 220)
                 Image(systemName: "play.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Color.primary.opacity(0.25))
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(isHovered ? Color.white : Color.primary.opacity(0.5))
+                    .frame(width: 40, height: 40)
+                    .background(isHovered ? AnyShapeStyle(Brand.roseGradient) : AnyShapeStyle(Brand.panel), in: Circle())
+                    .scaleEffect(isHovered ? 1.1 : 1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
+                    .padding(.bottom, 18)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(episode.title)
-                            .font(.headline)
+                            .font(.system(size: 14, weight: .semibold))
                             .lineLimit(2)
-                        Spacer()
-                        if entry?.isFinished == true || isWatched {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        Spacer(minLength: 6)
+                        if isFinished {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                                .help("Просмотрено")
                         }
                     }
                     if let entry, !entry.isFinished, !isWatched {
-                        ProgressView(value: entry.fraction)
-                            .tint(.accentColor)
+                        GeometryReader { proxy in
+                            Capsule()
+                                .fill(Brand.panel)
+                                .overlay(alignment: .leading) {
+                                    Capsule()
+                                        .fill(Brand.roseGradient)
+                                        .frame(width: max(4, proxy.size.width * entry.fraction))
+                                }
+                        }
+                        .frame(height: 4)
+                        .accessibilityLabel("Просмотрено")
+                        .accessibilityValue(Text(entry.fraction, format: .percent.precision(.fractionLength(0))))
                     }
                 }
                 .padding(12)
             }
-            .frame(height: 110)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .hoverLift()
+            .frame(height: 118)
+            .opacity(isFinished && !isHovered ? 0.72 : 1)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Brand.stroke))
+            .hoverLift(scale: 1.03)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(Motion.hover, value: isHovered)
         .contextMenu {
             Button(action: action) {
                 Label("Смотреть", systemImage: "play.fill")
@@ -377,17 +432,13 @@ struct ScheduleSection: View {
 
     var body: some View {
         let season = seasons.first { $0.id == seasonId } ?? seasons[0]
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 16) {
-                Text("График выхода серий")
-                    .font(.title2.bold())
-                if seasons.count > 1 {
-                    Picker("Сезон", selection: Binding(get: { season.id }, set: { seasonId = $0 })) {
-                        ForEach(seasons) { Text($0.title).tag($0.id) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
+        VStack(alignment: .leading, spacing: 18) {
+            SectionHeader("График выхода серий")
+            if seasons.count > 1 {
+                SeasonChips(
+                    seasons: seasons.map { ($0.id, $0.title) },
+                    selection: Binding(get: { season.id }, set: { seasonId = $0 })
+                )
             }
 
             VStack(spacing: 0) {
@@ -396,14 +447,15 @@ struct ScheduleSection: View {
                         Task { await model.toggleWatched(episode) }
                     }
                     if episode.id != season.episodes.last?.id {
-                        Divider().opacity(0.4)
+                        Divider().opacity(0.5).padding(.leading, 16)
                     }
                 }
             }
-            .background(Brand.panel, in: RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+            .surface()
             .frame(maxWidth: 1100, alignment: .leading)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Metrics.margin)
     }
 }
 
@@ -412,10 +464,12 @@ private struct ScheduleRow: View {
     let isWatched: Bool
     let onToggle: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         HStack(spacing: 18) {
             Text(episode.label)
-                .font(.headline)
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
                 .frame(width: 90, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(episode.title.isEmpty ? String(localized: "Без названия") : episode.title)
@@ -432,19 +486,25 @@ private struct ScheduleRow: View {
                 .foregroundStyle(.secondary)
             Label(episode.isReleased ? "Вышла" : "Ожидается",
                   systemImage: episode.isReleased ? "checkmark.circle.fill" : "clock")
-                .font(.callout)
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(episode.isReleased ? .green : .orange)
-                .frame(width: 110, alignment: .leading)
+                .padding(.horizontal, 9)
+                .frame(height: 24)
+                .background((episode.isReleased ? Color.green : Color.orange).opacity(0.12), in: Capsule())
+                .frame(width: 120, alignment: .leading)
             Button(action: onToggle) {
                 Label(isWatched ? "Просмотрено" : "Не просмотрено", systemImage: isWatched ? "eye.fill" : "eye.slash")
                     .frame(width: 140, alignment: .leading)
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(isWatched ? Color.accentColor : .secondary)
+            .foregroundStyle(isWatched ? Brand.rose : .secondary)
             .help(isWatched ? "Удалить эпизод из просмотренных" : "Отметить эпизод как просмотренный")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
+        .background(isHovered ? Brand.hover : .clear)
+        .onHover { isHovered = $0 }
+        .animation(Motion.fade, value: isHovered)
     }
 }
 
@@ -461,15 +521,14 @@ struct FranchiseSection: View {
     var body: some View {
         let isCollapsible = franchise.parts.count > collapsedCount
         let parts = isCollapsible && !isExpanded ? Array(franchise.parts.prefix(collapsedCount)) : franchise.parts
-        VStack(alignment: .leading, spacing: 14) {
-            Text(franchise.title)
-                .font(.title2.bold())
+        VStack(alignment: .leading, spacing: 18) {
+            SectionHeader(verbatim: franchise.title)
 
             VStack(spacing: 0) {
                 ForEach(parts) { part in
                     FranchiseRow(part: part)
                     if part.id != parts.last?.id || isCollapsible {
-                        Divider().opacity(0.4)
+                        Divider().opacity(0.5).padding(.leading, 16)
                     }
                 }
                 if isCollapsible {
@@ -483,14 +542,15 @@ struct FranchiseSection: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Brand.rose)
                 }
             }
-            .background(Brand.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+            .surface()
             .frame(maxWidth: 1100, alignment: .leading)
+            .animation(Motion.reveal, value: isExpanded)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Metrics.margin)
     }
 }
 
@@ -513,12 +573,19 @@ private struct FranchiseRow: View {
 
     private var content: some View {
         HStack(spacing: 18) {
-            Text("Часть \(part.number)")
-                .font(.headline)
-                .frame(width: 90, alignment: .leading)
+            HStack(spacing: 8) {
+                // The part being viewed: a rose dot, like a "you are here" mark.
+                Circle()
+                    .fill(part.isCurrent ? Brand.rose : .clear)
+                    .frame(width: 6, height: 6)
+                Text("Часть \(part.number)")
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            }
+            .frame(width: 96, alignment: .leading)
             Text(part.title)
+                .fontWeight(part.isCurrent ? .semibold : .regular)
                 .lineLimit(1)
-                .foregroundStyle(part.isCurrent ? Color.accentColor : .primary)
+                .foregroundStyle(part.isCurrent ? Brand.rose : .primary)
                 .help(part.title)
             Spacer()
             Text(part.year)
@@ -527,7 +594,7 @@ private struct FranchiseRow: View {
                 if part.isCurrent {
                     Text("Сейчас")
                         .font(.callout.bold())
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Brand.rose)
                 } else if let rating = part.rating {
                     Label(rating, systemImage: "star.fill")
                         .font(.callout)
@@ -537,9 +604,9 @@ private struct FranchiseRow: View {
             .frame(width: 80, alignment: .leading)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
         .background(isHovered ? Brand.hover : .clear)
-        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .animation(Motion.fade, value: isHovered)
         .contentShape(Rectangle())
     }
 }
@@ -553,9 +620,12 @@ struct CommentsSection: View {
     @State private var revealedSpoilers: Set<String> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Отзывы (\(max(total, model.comments.count)))")
-                .font(.title2.bold())
+        VStack(alignment: .leading, spacing: 18) {
+            SectionHeader(Text("Отзывы")) {
+                Text(verbatim: "\(max(total, model.comments.count))")
+                    .font(.title3.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
 
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(model.comments) { comment in
@@ -584,16 +654,17 @@ struct CommentsSection: View {
                     Task { await model.loadMoreComments() }
                 } label: {
                     HStack(spacing: 8) {
-                        if model.isLoadingComments { ProgressView().controlSize(.small) }
+                        if model.isLoadingComments { SpinnerRing(size: 14, lineWidth: 2) }
                         Text(model.commentsError != nil ? "Повторить" : "Показать ещё отзывы")
                     }
                 }
+                .buttonStyle(GlassButtonStyle(height: 34))
                 .disabled(model.isLoadingComments)
             } else if model.isLoadingComments {
-                ProgressView()
+                SpinnerRing(size: 24)
             }
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, Metrics.margin)
     }
 }
 
@@ -605,13 +676,16 @@ private struct CommentCard: View {
     let toggleLike: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(comment.author)
-                    .font(.headline)
-                Text(comment.date)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                Avatar(name: comment.author)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(comment.author)
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(comment.date)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 if comment.canLike {
                     LikeButton(likes: comment.likes, isLiked: comment.isLiked, isBusy: isLiking, action: toggleLike)
@@ -622,18 +696,30 @@ private struct CommentCard: View {
                 }
             }
             Text(text)
+                .font(.system(size: 13.5))
+                .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             if comment.hasSpoiler {
                 Button(isRevealed ? "Скрыть спойлер" : "Показать спойлер", action: toggleSpoiler)
-                    .buttonStyle(.link)
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.medium))
                     .foregroundStyle(.orange)
             }
         }
         .padding(16)
         .frame(maxWidth: 900, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 12))
-        // Replies step in under their parent.
+        .surface(cornerRadius: Radius.panel)
+        // Replies step in under their parent, along a thread line.
+        .overlay(alignment: .leading) {
+            if comment.depth > 0 {
+                Capsule()
+                    .fill(Brand.stroke)
+                    .frame(width: 2)
+                    .padding(.vertical, 6)
+                    .offset(x: -18)
+            }
+        }
         .padding(.leading, CGFloat(min(comment.depth, 4)) * 36)
     }
 
@@ -645,6 +731,30 @@ private struct CommentCard: View {
             result += piece
         }
         return result
+    }
+}
+
+/// A round badge with the first letter of a name, in a color of its own for each name, so a thread's
+/// voices tell apart at a glance.
+private struct Avatar: View {
+    let name: String
+
+    private static let hues: [Color] = [
+        Color(red: 0.95, green: 0.42, blue: 0.48), Color(red: 0.36, green: 0.62, blue: 0.98),
+        Color(red: 0.98, green: 0.66, blue: 0.25), Color(red: 0.66, green: 0.5, blue: 0.98),
+        Color(red: 0.27, green: 0.76, blue: 0.58), Color(red: 0.3, green: 0.75, blue: 0.85),
+    ]
+
+    var body: some View {
+        // A stable sum of the letters, unlike `hashValue`, which changes each launch.
+        let index = name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) } % Self.hues.count
+        let hue = Self.hues[index]
+        Text(verbatim: name.first.map { String($0).uppercased() } ?? "?")
+            .font(.system(size: 14, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: 32, height: 32)
+            .background(LinearGradient(colors: [hue, hue.opacity(0.75)], startPoint: .top, endPoint: .bottom), in: Circle())
+            .accessibilityHidden(true)
     }
 }
 
@@ -667,7 +777,7 @@ private struct LikeButton: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(isLiked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(isHovered ? .primary : .secondary))
+            .foregroundStyle(isLiked ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(isHovered ? .primary : .secondary))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(isHovered ? Brand.hover : .clear, in: Capsule())
@@ -680,6 +790,7 @@ private struct LikeButton: View {
         .help(isLiked ? "Убрать лайк" : "Поддерживаю!")
         .accessibilityLabel(isLiked ? "Убрать лайк" : "Поддерживаю!")
         .accessibilityValue("\(likes)")
-        .animation(.easeOut(duration: 0.15), value: isLiked)
+        .animation(Motion.hover, value: isLiked)
+        .symbolEffect(.bounce, value: isLiked)
     }
 }

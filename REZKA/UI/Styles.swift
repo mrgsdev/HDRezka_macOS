@@ -50,9 +50,11 @@ private struct PrimaryButtonBody: View {
 struct GlassButtonStyle: ButtonStyle {
     var height: CGFloat = 38
     var isProminent = false
+    /// A small chevron after the title, for a button that opens a menu.
+    var isMenu = false
 
     func makeBody(configuration: Configuration) -> some View {
-        GlassButtonBody(configuration: configuration, height: height, isProminent: isProminent)
+        GlassButtonBody(configuration: configuration, height: height, isProminent: isProminent, isMenu: isMenu)
     }
 }
 
@@ -60,12 +62,22 @@ private struct GlassButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let height: CGFloat
     let isProminent: Bool
+    let isMenu: Bool
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
 
     var body: some View {
-        configuration.label
+        HStack(spacing: 6) {
+            configuration.label
+            if isMenu {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    // The menu button already says it opens a menu.
+                    .accessibilityHidden(true)
+            }
+        }
             .font(.system(size: 13, weight: .medium))
             .labelStyle(PillLabelStyle())
             .foregroundStyle(isProminent ? AnyShapeStyle(Brand.rose) : AnyShapeStyle(.primary))
