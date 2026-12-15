@@ -202,6 +202,29 @@ struct StatusPill: View {
     }
 }
 
+/// One of a few choices, as chips: every option in view, the chosen one in rose. Wraps onto more
+/// lines rather than scrolling out of reach, as a season list or the roulette's sections might.
+struct ChoiceChips<ID: Hashable>: View {
+    let options: [(id: ID, title: String)]
+    @Binding var selection: ID
+
+    var body: some View {
+        FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(options, id: \.id) { option in
+                let isSelected = option.id == selection
+                Button {
+                    selection = option.id
+                } label: {
+                    Text(option.title)
+                }
+                .buttonStyle(ChipButtonStyle(isSelected: isSelected))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .animation(Motion.hover, value: selection)
+    }
+}
+
 /// Icon and title of a pill, set a little closer than a plain label.
 struct PillLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {

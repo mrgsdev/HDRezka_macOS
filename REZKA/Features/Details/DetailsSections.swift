@@ -1,27 +1,5 @@
 import SwiftUI
 
-/// A row of seasons to pick from, as chips: every season in view, the chosen one in rose.
-struct SeasonChips<ID: Hashable>: View {
-    let seasons: [(id: ID, title: String)]
-    @Binding var selection: ID
-
-    var body: some View {
-        FlowLayout(spacing: 8, lineSpacing: 8) {
-            ForEach(seasons, id: \.id) { season in
-                let isSelected = season.id == selection
-                Button {
-                    selection = season.id
-                } label: {
-                    Text(season.title)
-                }
-                .buttonStyle(ChipButtonStyle(isSelected: isSelected))
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .animation(Motion.hover, value: selection)
-    }
-}
-
 // MARK: Dub popularity
 
 /// "Не можешь выбрать озвучку?" next to the dub menu. Like the site's tooltip, the table opens on hover
@@ -293,8 +271,8 @@ struct EpisodesSection: View {
                 }
             }
             if model.seasons.count > 1 {
-                SeasonChips(
-                    seasons: model.seasons.map { ($0.id, $0.title) },
+                ChoiceChips(
+                    options: model.seasons.map { ($0.id, $0.title) },
                     selection: Binding(
                         get: { model.selectedSeason?.id ?? "" },
                         set: { model.selectedSeasonId = $0 }
@@ -435,8 +413,8 @@ struct ScheduleSection: View {
         VStack(alignment: .leading, spacing: 18) {
             SectionHeader("График выхода серий")
             if seasons.count > 1 {
-                SeasonChips(
-                    seasons: seasons.map { ($0.id, $0.title) },
+                ChoiceChips(
+                    options: seasons.map { ($0.id, $0.title) },
                     selection: Binding(get: { season.id }, set: { seasonId = $0 })
                 )
             }
