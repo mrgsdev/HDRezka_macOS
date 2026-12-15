@@ -5,7 +5,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: 30) {
+            LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing - 16) {
                 ForEach(model.shelves) { shelf in
                     if shelf.isContinue {
                         MediaRow(title: shelf.title, items: shelf.items) { item in
@@ -22,19 +22,21 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.vertical, 24)
+            .padding(.vertical, 12)
         }
         .overlay {
             if model.shelves.isEmpty {
                 if let error = model.error {
                     ErrorStateView(error: error) { await model.load() }
                 } else {
-                    ProgressView()
+                    // The page's own shape while it loads, so the shelves arrive where they were promised.
+                    SkeletonShelves()
                 }
             } else if ParentalControl.shared.isOn, !model.shelves.contains(where: { $0.items.contains(where: ParentalControl.shared.allows) }) {
                 KidModeEmptyView()
             }
         }
+        .animation(Motion.fade, value: model.shelves.isEmpty)
         .navigationTitle("Главная")
         .toolbar {
             ToolbarItem {
@@ -82,19 +84,21 @@ private struct NewestTitle: View {
                     Task { await model.showNewest(.all) }
                 } label: {
                     Text("(\(NewestSection.all.word))")
-                        .underline(pattern: .dot)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Brand.rose)
                 }
                 .buttonStyle(.plain)
-                .font(.title3)
+                .font(.title3.weight(.medium))
                 .padding(.leading, 10)
+                .transition(.opacity)
             }
             if model.isLoadingNewest {
-                ProgressView()
-                    .controlSize(.small)
+                SpinnerRing(size: 16, lineWidth: 2.5)
                     .padding(.leading, 10)
+                    .transition(.opacity)
             }
         }
+        .animation(Motion.fade, value: model.isLoadingNewest)
+        .animation(Motion.fade, value: model.newestSection)
     }
 
     @ViewBuilder
@@ -103,15 +107,28 @@ private struct NewestTitle: View {
             Text(section.word)
                 .foregroundStyle(.secondary)
         } else {
-            Button {
+            NewestWord(word: section.word) {
                 Task { await model.showNewest(section) }
-            } label: {
-                Text(section.word)
-                    .underline(pattern: .dot)
-                    .foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
-            .help("Только \(section.word)")
         }
+    }
+}
+
+/// A section's name in the newest shelf's title: rose, underlined under the pointer like a link.
+private struct NewestWord: View {
+    let word: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(word)
+                .foregroundStyle(Brand.rose)
+                .underline(isHovered, color: Brand.rose.opacity(0.6))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Только \(word)")
     }
 }
