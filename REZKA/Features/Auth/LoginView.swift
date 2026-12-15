@@ -44,8 +44,7 @@ struct LoginView: View {
                 } label: {
                     HStack(spacing: 10) {
                         if isLoading {
-                            // Dark on the white button.
-                            ProgressView().controlSize(.small).environment(\.colorScheme, .light)
+                            SpinnerRing(size: 16, lineWidth: 2.5, track: .white.opacity(0.25), tint: .white)
                         }
                         Text(isLoading ? "Входим…" : "Войти")
                     }
@@ -177,27 +176,30 @@ private extension View {
     }
 }
 
-/// The form's button: a white pill giving off a soft white glow, which it loses while it can't be pressed.
+/// The form's button: the app's rose pill giving off a soft rose glow, which it loses while it can't
+/// be pressed.
 private struct PrimaryLoginButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3.weight(.semibold))
-            .foregroundStyle(.black.opacity(isEnabled ? 1 : 0.55))
+            .foregroundStyle(.white.opacity(isEnabled ? 1 : 0.6))
             .frame(maxWidth: .infinity)
             // The fields' height, so the form reads as one column.
             .frame(height: 42)
             .background {
                 Capsule()
-                    .fill(.white.opacity(isEnabled ? 1 : 0.4))
-                    .shadow(color: .white.opacity(isEnabled ? 0.45 : 0), radius: 14)
-                    .shadow(color: .white.opacity(isEnabled ? 0.2 : 0), radius: 40)
+                    .fill(Brand.roseGradient)
+                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0)], startPoint: .top, endPoint: .center)))
+                    .opacity(isEnabled ? 1 : 0.4)
+                    .shadow(color: Brand.rose.opacity(isEnabled ? 0.55 : 0), radius: 16)
+                    .shadow(color: Brand.rose.opacity(isEnabled ? 0.25 : 0), radius: 40)
             }
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .brightness(configuration.isPressed ? -0.06 : 0)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .animation(Motion.press, value: configuration.isPressed)
             .animation(.easeOut(duration: 0.25), value: isEnabled)
     }
 }

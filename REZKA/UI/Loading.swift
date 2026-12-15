@@ -143,6 +143,8 @@ struct SpinnerRing: View {
     var lineWidth: CGFloat = 3.5
     /// The faint ring behind the arc.
     var track: Color = Brand.panel
+    /// The arc; white on a rose button.
+    var tint: Color = Brand.rose
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -155,7 +157,7 @@ struct SpinnerRing: View {
                 Circle()
                     .trim(from: 0, to: 0.32)
                     .stroke(
-                        AngularGradient(colors: [Brand.rose.opacity(0), Brand.rose], center: .center, startAngle: .degrees(0), endAngle: .degrees(115)),
+                        AngularGradient(colors: [tint.opacity(0), tint], center: .center, startAngle: .degrees(0), endAngle: .degrees(115)),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
                     .rotationEffect(.degrees(turn * 360))
