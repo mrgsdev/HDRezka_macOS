@@ -41,19 +41,23 @@ struct MainView: View {
                     Label("Настройки", systemImage: "gearshape")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .buttonStyle(SidebarFooterButtonStyle())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
             let item = router.selection ?? .home
-            NavigationStack(path: path(for: item)) {
-                content(for: item)
-                    .mediaDestinations()
+            ZStack {
+                NavigationStack(path: path(for: item)) {
+                    content(for: item)
+                        .mediaDestinations()
+                }
+                .id(item)
+                // One section gives way to the next with a quick crossfade instead of a cut.
+                .transition(.opacity)
             }
-            .id(item)
+            .animation(.easeOut(duration: 0.18), value: item)
             .background(Brand.background)
         }
         .sheet(isPresented: $router.showsOnboarding) { OnboardingView() }
@@ -125,5 +129,29 @@ struct MainView: View {
         case .stats:
             StatsView()
         }
+    }
+}
+
+/// «Настройки» at the foot of the sidebar: quiet until the pointer comes, then a row like the others.
+private struct SidebarFooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SidebarFooterButton(configuration: configuration)
+    }
+}
+
+private struct SidebarFooterButton: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var isHovered = false
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(isHovered ? .primary : .secondary)
+            .padding(.horizontal, 8)
+            .frame(height: 30)
+            .background(isHovered ? Brand.hover : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(Motion.fade, value: isHovered)
+            .onHover { isHovered = $0 }
     }
 }
