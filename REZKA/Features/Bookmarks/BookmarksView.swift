@@ -18,23 +18,31 @@ struct BookmarksView: View {
                     folderBar
                 }
                 MediaGrid(items: model.loader.items, onReachEnd: { await model.loader.loadMore() }, actions: actions(for:))
+                    // Another folder's posters come in afresh.
+                    .id(model.selectedFolderId)
                 if model.selectedFolderId != nil {
                     PagedFooter(loader: model.loader, emptyText: "В этой папке пока пусто. Добавляйте сюда фильмы и сериалы кнопкой «В закладки» в их карточке.")
                 }
             }
-            .padding(28)
+            .padding(.horizontal, Metrics.margin)
+            .padding(.vertical, 24)
         }
         .overlay {
             if model.folders.isEmpty {
                 if model.isLoadingFolders {
-                    ProgressView()
+                    LoadingView()
                 } else if let error = model.foldersError {
                     ErrorStateView(error: error) { await model.loadFolders() }
                 } else {
                     VStack(spacing: 8) {
                         EmptyStateView(text: "Закладок пока нет. Создайте папку и добавляйте в неё фильмы и сериалы кнопкой «В закладки» в их карточке.",
                                        icon: "bookmark")
-                        Button("Создать папку") { startEditing(.create) }
+                        Button {
+                            startEditing(.create)
+                        } label: {
+                            Label("Создать папку", systemImage: "folder.badge.plus")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
                     }
                 }
             }
@@ -121,29 +129,31 @@ struct BookmarksView: View {
         }
     }
 
+    /// The folders as chips, wrapping onto more lines rather than scrolling sideways out of reach.
     private var folderBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(model.folders) { folder in
-                    let isSelected = folder.id == model.selectedFolderId
-                    Button {
-                        model.selectedFolderId = folder.id
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(folder.name)
-                            if let count = folder.count {
-                                Text("\(count)").foregroundStyle(isSelected ? Color.white.opacity(0.85) : .secondary)
-                            }
+        FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(model.folders) { folder in
+                let isSelected = folder.id == model.selectedFolderId
+                Button {
+                    model.selectedFolderId = folder.id
+                } label: {
+                    HStack(spacing: 7) {
+                        Text(folder.name)
+                        if let count = folder.count {
+                            Text("\(count)")
+                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(isSelected ? Color.white.opacity(0.22) : Brand.panel, in: Capsule())
+                                .opacity(isSelected ? 1 : 0.8)
                         }
-                        .foregroundStyle(isSelected ? Color.white : .primary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(isSelected ? Color.accentColor : Brand.panel, in: Capsule())
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(ChipButtonStyle(isSelected: isSelected))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
+        .animation(Motion.hover, value: model.selectedFolderId)
     }
 
     /// Right-click menu on a poster: remove it from the folder or move it to another one.
