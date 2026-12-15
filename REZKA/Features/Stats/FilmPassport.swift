@@ -101,7 +101,7 @@ struct FilmPassportView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     /// A country not visited yet: its flag in grey and a dashed outline, opening its list.
@@ -134,7 +134,7 @@ struct FilmPassportView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     // MARK: Data

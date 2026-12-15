@@ -40,7 +40,7 @@ struct WatchCalendar: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     // MARK: Grid

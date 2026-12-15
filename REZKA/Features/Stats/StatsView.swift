@@ -87,37 +87,43 @@ struct StatsView: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            Picker("Период", selection: $span) {
-                ForEach(Span.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            ChoiceChips(options: Span.allCases.map { ($0, $0.title) }, selection: $span)
+                .fixedSize()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Период")
 
             if span != .all {
-                HStack(spacing: 4) {
+                HStack(spacing: 8) {
                     Button { shift(-1) } label: { Image(systemName: "chevron.left") }
                         .help("Раньше")
+                        .accessibilityLabel("Раньше")
                         .disabled(isFirstPeriod)
+                        .opacity(isFirstPeriod ? 0.35 : 1)
                     Text(periodTitle)
                         .font(.title3.weight(.semibold))
                         .frame(minWidth: 150)
+                        .contentTransition(.numericText())
                     Button { shift(1) } label: { Image(systemName: "chevron.right") }
                         .help("Позже")
+                        .accessibilityLabel("Позже")
                         .disabled(isCurrentPeriod)
+                        .opacity(isCurrentPeriod ? 0.35 : 1)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(CircleButtonStyle(size: 30))
+                .animation(Motion.hover, value: periodTitle)
             }
             Spacer()
             NavigationLink(value: FilmPassportLink()) {
                 Label("Кинопаспорт", systemImage: "globe.europe.africa.fill")
             }
+            .buttonStyle(GlassButtonStyle(height: 32))
             Button {
                 showsAchievements = true
             } label: {
                 Label("Достижения \(AchievementTracker.shared.earned.count)/\(Achievement.all.count)", systemImage: "medal.fill")
                     .monospacedDigit()
             }
+            .buttonStyle(GlassButtonStyle(height: 32))
             .sheet(isPresented: $showsAchievements) { AchievementsView() }
             Menu {
                 Button("Экспортировать итоги…", systemImage: "square.and.arrow.up") { exportRecap() }
@@ -125,6 +131,8 @@ struct StatsView: View {
             } label: {
                 Label("Экспорт и импорт", systemImage: "arrow.up.arrow.down.circle")
             }
+            .menuStyle(.button)
+            .buttonStyle(GlassButtonStyle(height: 32, isMenu: true))
             .fixedSize()
             .fileExporter(isPresented: $isExporting, document: exportFile, contentType: .json,
                           defaultFilename: RecapArchive.fileName) { result in
@@ -230,19 +238,28 @@ struct StatsView: View {
     }
 
     private func tile(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: icon)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Brand.rose)
+                    .frame(width: 30, height: 30)
+                    .background(Brand.rose.opacity(0.14), in: Circle())
+                Text(title)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
             Text(value)
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 32, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
+        .animation(Motion.reveal, value: value)
     }
 
     // MARK: Chart
@@ -278,7 +295,7 @@ struct StatsView: View {
             .frame(height: 220)
         }
         .padding(18)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     /// All time may run over several years, so its months carry the year.
@@ -371,7 +388,7 @@ struct StatsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     // MARK: Dubs
@@ -412,7 +429,7 @@ struct StatsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     // MARK: Titles
@@ -428,7 +445,7 @@ struct StatsView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     @ViewBuilder
@@ -485,7 +502,7 @@ struct StatsView: View {
                         .popover(isPresented: $isEditingGoal, arrowEdge: .bottom) { goalEditor(year: year) }
                 }
                 .padding(18)
-                .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+                .surface()
             }
         }
     }
@@ -530,7 +547,7 @@ struct StatsView: View {
             }
         }
         .padding(18)
-        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
+        .surface()
     }
 
     /// Ahead or behind an even pace, and what it takes to make it by the end of the year.
