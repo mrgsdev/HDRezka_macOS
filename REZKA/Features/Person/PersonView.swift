@@ -11,12 +11,13 @@ struct PersonView: View {
     }
 
     @State private var state = LoadState.loading
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
             switch state {
             case .loading:
-                ProgressView()
+                LoadingView()
             case let .failed(error):
                 ErrorStateView(error: error) { await load() }
             case let .loaded(details):
@@ -24,11 +25,16 @@ struct PersonView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Brand.background)
+        .background { backdrop }
         .navigationTitle(person.name)
+        .animation(Motion.fade, value: isLoaded)
         .task {
             if case .loading = state { await load() }
         }
+    }
+
+    private var isLoaded: Bool {
+        if case .loaded = state { true } else { false }
     }
 
     private func load() async {
@@ -42,46 +48,69 @@ struct PersonView: View {
         } catch {}
     }
 
+    /// The photo, blurred into a wash over the top of the page, as on a title's page.
+    private var backdrop: some View {
+        Brand.canvas
+            .overlay(alignment: .top) {
+                if case let .loaded(details) = state {
+                    PosterImage(url: details.photoURL ?? person.photoURL)
+                        .frame(height: 560)
+                        .blur(radius: 80)
+                        .saturation(1.3)
+                        .opacity(colorScheme == .dark ? 0.42 : 0.35)
+                        .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                        .transition(.opacity)
+                }
+            }
+            .clipped()
+            .ignoresSafeArea()
+    }
+
     private func content(_ details: PersonDetails) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                HStack(alignment: .top, spacing: 30) {
+            VStack(alignment: .leading, spacing: Metrics.sectionSpacing - 8) {
+                HStack(alignment: .top, spacing: 36) {
                     PosterImage(url: details.photoURL ?? person.photoURL)
-                        .frame(width: 200, height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .shadow(color: .black.opacity(0.4), radius: 20, y: 8)
+                        .frame(width: 210, height: 315)
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(Brand.stroke))
+                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.2), radius: 26, y: 14)
+                        .reveal(distance: 0)
 
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text(details.name)
-                            .font(.largeTitle.bold())
+                            .font(.heroTitle)
+                            .tracking(-0.4)
                             .textSelection(.enabled)
                         if let original = details.originalName {
                             Text(original)
-                                .font(.title3)
+                                .font(.system(size: 17))
                                 .foregroundStyle(.secondary)
                                 .textSelection(.enabled)
                         }
-                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 10) {
                             ForEach(details.info, id: \.self) { row in
                                 GridRow {
                                     Text(row.title)
-                                        .font(.callout.weight(.semibold))
+                                        .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(.secondary)
                                     Text(row.value)
+                                        .font(.system(size: 14))
                                         .textSelection(.enabled)
                                 }
                             }
                         }
-                        .padding(.top, 8)
+                        .padding(.top, 10)
                     }
-                    .frame(maxWidth: 820, alignment: .leading)
+                    .frame(maxWidth: Metrics.readableWidth, alignment: .leading)
+                    .reveal(delay: 0.08, distance: 20)
                 }
-                .padding(.horizontal, 28)
+                .padding(.horizontal, Metrics.margin)
 
                 if details.careers.isEmpty {
                     Text("На сайте пока нет фильмов и сериалов с этим человеком.")
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 28)
+                        .padding(.horizontal, Metrics.margin)
                 }
                 ForEach(details.careers) { career in
                     MediaRow(items: career.items) {
@@ -96,7 +125,7 @@ struct PersonView: View {
                     }
                 }
             }
-            .padding(.vertical, 28)
+            .padding(.vertical, 32)
         }
     }
 }
