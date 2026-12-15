@@ -20,7 +20,7 @@ struct RouletteView: View {
         ScrollView {
             VStack(spacing: 22) {
                 filters
-                    .padding(.horizontal, 28)
+                    .padding(.horizontal, Metrics.margin)
                 if model.isEmptyForAge, let limit = ParentalControl.shared.limit {
                     emptyForAge(limit)
                         .frame(height: 420)
@@ -47,7 +47,7 @@ struct RouletteView: View {
 
                 if model.phase == .done, let pick = model.pick, mode == .reel || scratchedPick == pick.item.id {
                     RouletteResult(model: pick)
-                        .padding(.horizontal, 28)
+                        .padding(.horizontal, Metrics.margin)
                         .transition(.opacity.combined(with: .offset(y: 12)))
                 } else if let error = model.error {
                     Text(error.localizedDescription)
@@ -72,14 +72,11 @@ struct RouletteView: View {
 
     /// As on Kinopoisk's random film page: what kind, which genres and countries, and which years.
     private var filters: some View {
-        FlowLayout(spacing: 12, lineSpacing: 12) {
-            Picker("Раздел", selection: $model.section) {
-                // Not shows: they are mostly concerts, which the roulette leaves out.
-                ForEach(CatalogSection.allCases.filter { $0 != .show }) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+        FlowLayout(spacing: 10, lineSpacing: 12) {
+            // Not shows: they are mostly concerts, which the roulette leaves out.
+            ChoiceChips(options: CatalogSection.allCases.filter { $0 != .show }.map { ($0, $0.title) }, selection: $model.section)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Раздел")
 
             MultiChoice(
                 empty: String(localized: "Все жанры"), many: String(localized: "Жанры"),
@@ -93,13 +90,36 @@ struct RouletteView: View {
                 options: RouletteModel.countryOptions, selection: $model.countries, label: { $0 }
             )
 
-            Picker("IMDb", selection: $model.minIMDb) {
-                Text("Любой рейтинг IMDb").tag(Double?.none)
+            Menu {
+                Button {
+                    model.minIMDb = nil
+                } label: {
+                    if model.minIMDb == nil {
+                        Label("Любой рейтинг IMDb", systemImage: "checkmark")
+                    } else {
+                        Text("Любой рейтинг IMDb")
+                    }
+                }
                 ForEach(RouletteModel.imdbOptions, id: \.self) { value in
-                    Text("IMDb от \(value.formatted(.number.locale(AppLanguage.locale)))").tag(Double?.some(value))
+                    Button {
+                        model.minIMDb = value
+                    } label: {
+                        if model.minIMDb == value {
+                            Label("IMDb от \(value.formatted(.number.locale(AppLanguage.locale)))", systemImage: "checkmark")
+                        } else {
+                            Text("IMDb от \(value.formatted(.number.locale(AppLanguage.locale)))")
+                        }
+                    }
+                }
+            } label: {
+                if let value = model.minIMDb {
+                    Text("IMDb от \(value.formatted(.number.locale(AppLanguage.locale)))")
+                } else {
+                    Text("Любой рейтинг IMDb")
                 }
             }
-            .labelsHidden()
+            .menuStyle(.button)
+            .buttonStyle(GlassButtonStyle(height: 32, isMenu: true))
             .fixedSize()
             .help("Только с таким рейтингом IMDb или выше")
 
@@ -108,9 +128,14 @@ struct RouletteView: View {
 
             if model.hasFilters {
                 Button("Сбросить", action: model.resetFilters)
-                    .buttonStyle(.link)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Brand.rose)
+                    .frame(height: 32)
+                    .transition(.opacity)
             }
         }
+        .animation(Motion.fade, value: model.hasFilters)
         .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(model.phase == .spinning)
     }
@@ -120,8 +145,11 @@ struct RouletteView: View {
     private func emptyForAge(_ limit: AgeLimit) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "lock.shield")
-                .font(.system(size: 40))
+                .font(.system(size: 30, weight: .medium))
                 .foregroundStyle(.secondary)
+                .frame(width: 76, height: 76)
+                .background(Brand.panel, in: Circle())
+                .overlay(Circle().strokeBorder(Brand.stroke))
             Text("Для возраста \(limit.title) крутить \(model.section.title.lowercased()) нельзя")
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -131,13 +159,13 @@ struct RouletteView: View {
             HStack(spacing: 12) {
                 if model.section != .cartoons {
                     Button("Крутить мультфильмы") { model.section = .cartoons }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(PrimaryButtonStyle())
                 }
                 if model.hasFilters {
                     Button("Сбросить фильтры", action: model.resetFilters)
+                        .buttonStyle(GlassButtonStyle())
                 }
             }
-            .controlSize(.large)
             .padding(.top, 6)
         }
         .frame(maxWidth: 520)
@@ -146,13 +174,10 @@ struct RouletteView: View {
 
     private var controls: some View {
         HStack(spacing: 18) {
-            Picker("Режим", selection: $mode) {
-                Text("Барабан").tag(Mode.reel)
-                Text("Скретч-карта").tag(Mode.scratch)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            ChoiceChips(options: [(Mode.reel, String(localized: "Барабан")), (Mode.scratch, String(localized: "Скретч-карта"))], selection: $mode)
+                .fixedSize()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Режим")
 
             Button {
                 Task { await model.roll(animated: mode == .reel && !withoutAnimation) }
@@ -165,8 +190,7 @@ struct RouletteView: View {
                         .frame(minWidth: 130)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(PrimaryButtonStyle(height: 42))
             .keyboardShortcut(.defaultAction)
             // Nothing to roll from until the first list has come, unless it failed and a roll should retry.
             .disabled(model.isBusy || (model.reel.isEmpty && model.error == nil))
@@ -246,7 +270,7 @@ private struct RouletteReel: View {
     }
 
     private func glow(width: CGFloat) -> some View {
-        let color = model.glow ?? Color(red: 0.85, green: 0.1, blue: 0.12)
+        let color = model.glow ?? Brand.rose
         return Ellipse()
             .fill(RadialGradient(colors: [color.opacity(0.7), color.opacity(0)], center: .center, startRadius: 0, endRadius: width * 1.5))
             // Within the reel's height, so the scroll view's edge never cuts it off straight.
@@ -283,8 +307,8 @@ private struct ReelCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
             }
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(isLit ? 0.25 : 0.1)))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(.white.opacity(isLit ? 0.25 : 0.1)))
             .shadow(color: .black.opacity(isLit ? 0.5 : 0.2), radius: isLit ? 24 : 8, y: 10)
     }
 }
@@ -297,7 +321,8 @@ private struct RouletteResult: View {
     var body: some View {
         VStack(spacing: 10) {
             Text(model.item.title)
-                .font(.title.bold())
+                .font(.system(size: 30, weight: .bold))
+                .tracking(-0.3)
                 .multilineTextAlignment(.center)
             if !model.item.subtitle.isEmpty {
                 Text(model.item.subtitle)
@@ -316,15 +341,15 @@ private struct RouletteResult: View {
                         .frame(maxWidth: 680)
                 }
             } else {
-                ProgressView().controlSize(.small)
+                SpinnerRing(size: 20, lineWidth: 2.5)
             }
             HStack(spacing: 12) {
                 watchButton
                 NavigationLink(value: model.item) {
                     Label("Открыть карточку", systemImage: "info.circle")
                 }
+                .buttonStyle(GlassButtonStyle())
             }
-            .controlSize(.large)
             .padding(.top, 6)
         }
     }
@@ -333,11 +358,9 @@ private struct RouletteResult: View {
     @ViewBuilder
     private var watchButton: some View {
         if !model.isAllowed {
-            Label("Недоступно в детском режиме", systemImage: "lock.fill")
-                .foregroundStyle(.secondary)
+            StatusPill("Недоступно в детском режиме", systemImage: "lock.fill")
         } else if model.details?.restriction != nil {
-            Label("Недоступно в вашем регионе", systemImage: "globe")
-                .foregroundStyle(.secondary)
+            StatusPill("Недоступно в вашем регионе", systemImage: "globe")
         } else if let details = model.details, details.upcomingStatus == nil {
             if details.isSeries {
                 if let target = model.resumeEpisode(progress: progress) {
@@ -346,9 +369,9 @@ private struct RouletteResult: View {
                     } label: {
                         Label(target.entry == nil ? "Смотреть" : "Продолжить", systemImage: "play.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimaryButtonStyle())
                 } else if model.isLoadingEpisodes {
-                    ProgressView().controlSize(.small)
+                    SpinnerRing(size: 20, lineWidth: 2.5)
                 }
             } else {
                 let entry = progress.entry(postId: details.postId, seasonId: nil, episodeId: nil)
@@ -358,7 +381,7 @@ private struct RouletteResult: View {
                 } label: {
                     Label(resumes ? "Продолжить" : "Смотреть", systemImage: "play.fill")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryButtonStyle())
             }
         }
     }
@@ -388,13 +411,9 @@ private struct MultiChoice<Option: Hashable>: View {
         Button {
             isOpen.toggle()
         } label: {
-            HStack(spacing: 6) {
-                Text(summary)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
+            Text(summary)
         }
+        .buttonStyle(GlassButtonStyle(height: 32, isProminent: !selection.isEmpty, isMenu: true))
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
                 ScrollView {
@@ -410,6 +429,7 @@ private struct MultiChoice<Option: Hashable>: View {
                 }
                 .frame(maxHeight: 360)
                 Button("Сбросить") { selection = [] }
+                    .buttonStyle(GlassButtonStyle(height: 30))
                     .disabled(selection.isEmpty)
             }
             .padding(16)
@@ -486,8 +506,7 @@ private struct YearRangeSlider: View {
 private struct LoadingPill: View {
     var body: some View {
         HStack(spacing: 10) {
-            ProgressView()
-                .controlSize(.small)
+            SpinnerRing(size: 16, lineWidth: 2.5)
             Text("Загружается, подождите…")
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.secondary)
