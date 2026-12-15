@@ -6,6 +6,7 @@ struct DetailsView: View {
     @State private var model: DetailsModel
     @Environment(WatchProgressStore.self) private var progress
     @Environment(AuthSession.self) private var auth
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isCreatingFolder = false
     @State private var newFolderName = ""
     /// The score a star click asks to confirm: a vote can't be changed later.
@@ -20,7 +21,7 @@ struct DetailsView: View {
         ZStack {
             switch model.state {
             case .loading:
-                ProgressView()
+                LoadingView()
             case let .failed(error):
                 ErrorStateView(error: error) { await model.load() }
             case let .loaded(details):
@@ -58,14 +59,17 @@ struct DetailsView: View {
         }
     }
 
+    /// The poster, blurred and brightened into a wash of its own colors over the top of the page.
     private var backdrop: some View {
         Brand.canvas
             .overlay(alignment: .top) {
                 PosterImage(url: model.details?.posterURL ?? item.posterURL)
-                    .frame(height: 520)
-                    .blur(radius: 70)
-                    .opacity(0.35)
-                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                    .frame(height: 640)
+                    .blur(radius: 80)
+                    .saturation(1.5)
+                    .opacity(colorScheme == .dark ? 0.5 : 0.42)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.55), location: 0.55), .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
             }
             .clipped()
             .ignoresSafeArea()
@@ -73,57 +77,68 @@ struct DetailsView: View {
 
     private func content(_ details: MediaDetails) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 36) {
+            VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 header(details)
-                    .padding(.horizontal, 28)
+                    .padding(.horizontal, Metrics.margin)
 
-                if details.isSeries {
-                    EpisodesSection(model: model, details: details)
-                }
+                Group {
+                    if details.isSeries {
+                        EpisodesSection(model: model, details: details)
+                    }
 
-                if !details.schedule.isEmpty {
-                    ScheduleSection(seasons: details.schedule, model: model)
-                }
+                    if !details.schedule.isEmpty {
+                        ScheduleSection(seasons: details.schedule, model: model)
+                    }
 
-                if let franchise = details.franchise {
-                    FranchiseSection(franchise: franchise)
-                }
+                    if let franchise = details.franchise {
+                        FranchiseSection(franchise: franchise)
+                    }
 
-                if !details.related.isEmpty {
-                    MediaRow(title: "Смотрите также", items: details.related)
-                }
+                    if !details.related.isEmpty {
+                        MediaRow(title: "Смотрите также", items: details.related)
+                    }
 
-                // Reviews may hold anything; kid mode leaves them out.
-                if details.commentsCount > 0 || !model.comments.isEmpty, !ParentalControl.shared.isOn {
-                    CommentsSection(model: model, total: details.commentsCount)
+                    // Reviews may hold anything; kid mode leaves them out.
+                    if details.commentsCount > 0 || !model.comments.isEmpty, !ParentalControl.shared.isOn {
+                        CommentsSection(model: model, total: details.commentsCount)
+                    }
                 }
+                .reveal(delay: 0.25, distance: 24)
             }
-            .padding(.vertical, 28)
+            .padding(.vertical, 32)
         }
     }
 
     // MARK: Header
 
     private func header(_ details: MediaDetails) -> some View {
-        HStack(alignment: .top, spacing: 30) {
-            PosterImage(url: details.posterURL ?? item.posterURL)
-                .frame(width: 240, height: 360)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+        HStack(alignment: .top, spacing: 36) {
+            HeroPoster(url: details.posterURL ?? item.posterURL)
 
-            VStack(alignment: .leading, spacing: 14) {
-                Text(details.title)
-                    .font(.largeTitle.bold())
-                    .textSelection(.enabled)
-                if !details.originalTitle.isEmpty {
-                    Text(details.originalTitle)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let eyebrow = eyebrow(details) {
+                        Text(eyebrow)
+                            .font(.eyebrow)
+                            .tracking(1.4)
+                            .foregroundStyle(Brand.rose)
+                    }
+                    Text(details.title)
+                        .font(.heroTitle)
+                        .tracking(-0.4)
+                        .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                    if !details.originalTitle.isEmpty {
+                        Text(details.originalTitle)
+                            .font(.system(size: 17))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
                 }
                 metaLine(details)
                 if let ratings = details.info("Рейтинги") {
                     Label(ratings, systemImage: "star.fill")
+                        .font(.callout.weight(.medium))
                         .foregroundStyle(Brand.gold)
                 }
                 if let rating = model.siteRating {
@@ -141,96 +156,125 @@ struct DetailsView: View {
                 }
                 if !details.description.isEmpty {
                     Text(details.description)
-                        .font(.body)
-                        .lineSpacing(3)
-                        .frame(maxWidth: 820, alignment: .leading)
+                        .font(.system(size: 14))
+                        .lineSpacing(4)
+                        .foregroundStyle(.primary.opacity(0.88))
+                        .frame(maxWidth: Metrics.readableWidth, alignment: .leading)
                         .textSelection(.enabled)
                 }
-                if !details.directors.isEmpty {
-                    listRow("Режиссёр") {
-                        ForEach(details.directors) { personChip($0) }
+                VStack(alignment: .leading, spacing: 12) {
+                    if !details.directors.isEmpty {
+                        listRow("Режиссёр") {
+                            ForEach(details.directors) { personChip($0) }
+                        }
                     }
-                }
-                if !details.cast.isEmpty {
-                    listRow("В ролях") {
-                        ForEach(details.cast) { personChip($0) }
+                    if !details.cast.isEmpty {
+                        listRow("В ролях") {
+                            ForEach(details.cast) { personChip($0) }
+                        }
+                    } else if let cast = details.info("В ролях") {
+                        Text("В ролях: \(cast)")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: Metrics.readableWidth, alignment: .leading)
                     }
-                } else if let cast = details.info("В ролях") {
-                    Text("В ролях: \(cast)")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: 820, alignment: .leading)
-                }
-                if !details.rankings.isEmpty {
-                    listRow("Входит в списки") {
-                        ForEach(details.rankings) { ranked in
-                            listChip(ranked.listing, systemImage: "trophy.fill", place: ranked.place)
+                    if !details.rankings.isEmpty {
+                        listRow("Входит в списки") {
+                            ForEach(details.rankings) { ranked in
+                                listChip(ranked.listing, systemImage: "trophy.fill", place: ranked.place)
+                            }
+                        }
+                    }
+                    if !details.collections.isEmpty {
+                        listRow("Из серии") {
+                            ForEach(details.collections) { listChip($0, systemImage: "square.stack") }
                         }
                     }
                 }
-                if !details.collections.isEmpty {
-                    listRow("Из серии") {
-                        ForEach(details.collections) { listChip($0, systemImage: "square.stack") }
-                    }
-                }
+                .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .reveal(delay: 0.08, distance: 20)
         }
     }
 
+    /// «СЕРИАЛ · 2024» over the title: the kind and the year, the way a poster's tagline reads.
+    private func eyebrow(_ details: MediaDetails) -> String? {
+        let kind = item.kind.title ?? (details.isSeries ? MediaKind.series.title : nil)
+        let year = (details.info("Дата выхода") ?? details.info("Год"))
+            .flatMap { $0.firstMatch(of: /\b(18|19|20)\d{2}\b/).map { String($0.output.0) } }
+        let parts = [kind?.uppercased(with: AppLanguage.locale), year].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
+    }
+
+    /// The date, country, genre and length, with the age as a small outlined tag at the end.
     private func metaLine(_ details: MediaDetails) -> some View {
         let parts = [
             details.info("Дата выхода") ?? details.info("Год"),
             details.info("Страна"),
             details.info("Жанр"),
             details.info("Время"),
-            details.info("Возраст"),
         ].compactMap { $0 }
-        return Text(parts.joined(separator: "  ·  "))
-            .foregroundStyle(.secondary)
+        let age = details.info("Возраст")
+        let ageTag = age.flatMap { $0.firstMatch(of: /^\d+\+/).map { String($0.output) } }
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(parts.joined(separator: "  ·  "))
+                .foregroundStyle(.secondary)
+            if let age {
+                if let ageTag {
+                    OutlineTag(text: ageTag)
+                        .foregroundStyle(.secondary)
+                        .help(age)
+                } else {
+                    Text(age).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .font(.system(size: 13))
     }
 
     /// A director or an actor with their photo; opens their page with all their titles.
     @ViewBuilder
     private func personChip(_ person: PersonLink) -> some View {
-        let chip = HStack(spacing: 6) {
+        let chip = HStack(spacing: 7) {
             PersonPhoto(url: person.photoURL)
-                .frame(width: 22, height: 22)
+                .frame(width: 24, height: 24)
             Text(person.name)
                 .lineLimit(1)
         }
-        .font(.callout)
-        .padding(.leading, 4)
-        .padding(.trailing, 12)
-        .padding(.vertical, 4)
-        .background(Brand.panel, in: Capsule())
 
         if person.path != nil {
             NavigationLink(value: person) {
-                chip.contentShape(Capsule())
+                chip
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ChipButtonStyle(isSelected: false, leadingPadding: 4))
             .help("Все фильмы и сериалы: \(person.name)")
         } else {
             chip
+                .font(.system(size: 13, weight: .medium))
+                .padding(.leading, 4)
+                .padding(.trailing, 14)
+                .frame(height: 32)
+                .background(Brand.panel, in: Capsule())
+                .overlay(Capsule().strokeBorder(Brand.stroke))
         }
     }
 
     /// A labelled row of the site's info table, "Входит в списки" or "Из серии", whose chips wrap
     /// onto new lines: all of them in view, nothing to scroll sideways.
     private func listRow(_ title: LocalizedStringKey, @ViewBuilder chips: () -> some View) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             Text(title)
-                .font(.callout.weight(.semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .frame(width: 128, alignment: .leading)
+                .frame(width: 120, alignment: .leading)
                 // Level with the text inside the chips.
-                .padding(.top, 6)
+                .padding(.top, 8)
             FlowLayout {
                 chips()
             }
         }
-        .frame(maxWidth: 820, alignment: .leading)
+        .frame(maxWidth: Metrics.readableWidth + 140, alignment: .leading)
     }
 
     /// A list to open: a best-of list with the title's place in it, or a collection.
@@ -246,13 +290,8 @@ struct DetailsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .font(.callout)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Brand.panel, in: Capsule())
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChipButtonStyle(isSelected: false))
         .help(place.map { String(localized: "\(listing.title): \($0) место") } ?? listing.title)
     }
 
@@ -282,26 +321,12 @@ struct DetailsView: View {
         // Wraps rather than squeezing labels down to icons when the window is narrow.
         FlowLayout(spacing: 12, lineSpacing: 10) {
             if !model.isAllowed {
-                Label("Недоступно в детском режиме", systemImage: "lock.fill")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Brand.panel, in: Capsule())
+                StatusPill("Недоступно в детском режиме", systemImage: "lock.fill")
             } else if let restriction = details.restriction {
-                Label("Недоступно в вашем регионе", systemImage: "globe")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Brand.panel, in: Capsule())
+                StatusPill("Недоступно в вашем регионе", systemImage: "globe")
                     .help(restriction)
             } else if details.upcomingStatus != nil {
-                Label("В ожидании", systemImage: "clock.fill")
-                    .font(.headline)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Brand.panel, in: Capsule())
+                StatusPill("В ожидании", systemImage: "clock.fill", isMuted: false)
                 reminderButton(details)
             } else if details.isSeries {
                 if let target = model.resumeEpisode(progress: progress) {
@@ -312,10 +337,11 @@ struct DetailsView: View {
                         Label(target.entry == nil ? "Смотреть: \(season), \(target.episode.title)" : "Продолжить: \(season), \(target.episode.title)",
                               systemImage: "play.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
                 } else if model.isLoadingEpisodes {
-                    ProgressView().controlSize(.small)
+                    SpinnerRing(size: 20, lineWidth: 2.5)
+                        .frame(height: 38)
                 }
             } else {
                 let entry = progress.entry(postId: details.postId, seasonId: nil, episodeId: nil)
@@ -325,7 +351,7 @@ struct DetailsView: View {
                     } label: {
                         Label("Продолжить с \(entry.position.playbackTime)", systemImage: "play.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     Button {
                         model.play(from: 0)
@@ -338,7 +364,7 @@ struct DetailsView: View {
                     } label: {
                         Label("Смотреть", systemImage: "play.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
                 }
             }
@@ -359,11 +385,11 @@ struct DetailsView: View {
                 } label: {
                     Label(model.translator?.name ?? String(localized: "Озвучка"), systemImage: model.translator?.isPremium == true ? "crown.fill" : "waveform")
                 }
+                .menuStyle(.button)
                 .fixedSize()
                 .help("Озвучка")
             } else if let translator = model.translator {
-                Label(translator.name, systemImage: "waveform")
-                    .foregroundStyle(.secondary)
+                StatusPill(verbatim: translator.name, systemImage: "waveform")
             }
 
             if details.hasTrailer, model.isAllowed {
@@ -387,7 +413,8 @@ struct DetailsView: View {
                 }
             }
         }
-        .controlSize(.large)
+        // Everything but the main action; that one sets its own.
+        .buttonStyle(GlassButtonStyle())
     }
 
     /// A dub in the menu: its name, Premium, and its seasons once the dubs are known to differ.
@@ -433,6 +460,40 @@ struct DetailsView: View {
             Label(model.bookmarkedIn.isEmpty ? "В закладки" : "В закладках",
                   systemImage: model.bookmarkedIn.isEmpty ? "bookmark" : "bookmark.fill")
         }
+        .menuStyle(.button)
         .fixedSize()
+    }
+}
+
+/// The details page's poster: large, with a glow of its own colors under it, settling into place
+/// as the page opens.
+private struct HeroPoster: View {
+    let url: URL?
+
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.hero, style: .continuous)
+        PosterImage(url: url)
+            .frame(width: 260, height: 390)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Brand.stroke))
+            .background {
+                // The poster's own light spilling onto the page under it.
+                PosterImage(url: url)
+                    .frame(width: 240, height: 360)
+                    .blur(radius: 36)
+                    .opacity(colorScheme == .dark ? 0.75 : 0.55)
+                    .offset(y: 22)
+            }
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.22), radius: 28, y: 16)
+            .scaleEffect(isShown || reduceMotion ? 1 : 0.94)
+            .opacity(isShown ? 1 : 0)
+            .onAppear {
+                withAnimation(reduceMotion ? Motion.fade : Motion.reveal) { isShown = true }
+            }
+            .accessibilityHidden(true)
     }
 }
