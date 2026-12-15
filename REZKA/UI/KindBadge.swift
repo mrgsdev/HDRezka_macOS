@@ -26,15 +26,21 @@ struct KindBadge: View {
 
     var body: some View {
         if let title = item.kind.title {
-            HStack(spacing: 4) {
+            // A dark chip with the kind's own dot, light on any poster in either theme.
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(item.kind.tint)
+                    .frame(width: 6, height: 6)
+                    .shadow(color: item.kind.tint.opacity(0.8), radius: 3)
                 Text(title)
-                Image(systemName: item.kind.symbol)
             }
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: 10.5, weight: .semibold))
             .foregroundStyle(.white)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(Color.accentColor, in: UnevenRoundedRectangle(bottomLeadingRadius: 8))
+            .background(.black.opacity(isOverBadge ? 0.75 : 0.58), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.14)))
+            .animation(Motion.hover, value: isOverBadge)
             // The card's own tooltip with the title would cover the popover.
             .help(Text(verbatim: ""))
             .onHover { inside in
@@ -48,6 +54,8 @@ struct KindBadge: View {
                         follow()
                     }
             }
+            // Off the poster's corner, so the chip floats over it.
+            .padding(8)
         }
     }
 
@@ -82,7 +90,7 @@ struct QuickInfoView: View {
                     .foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
+                    SpinnerRing(size: 16, lineWidth: 2.5)
                     Text("Загружаем…").foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 80)

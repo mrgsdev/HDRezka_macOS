@@ -1,48 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// The REZKA look shared with the Apple TV app: pink wordmark on dark navy, and a cool light gray
-/// version of it for the light theme. Every color here follows the window's appearance.
-enum Brand {
-    static let navy = Color(red: 2 / 255, green: 18 / 255, blue: 25 / 255)
-    static let pink = Color(red: 1, green: 221 / 255, blue: 221 / 255)
-
-    /// Cards, chips and table rows.
-    static let panel = adaptive(light: NSColor(white: 0, alpha: 0.05), dark: NSColor(white: 1, alpha: 0.06))
-    /// A row under the mouse pointer.
-    static let hover = adaptive(light: NSColor(white: 0, alpha: 0.04), dark: NSColor(white: 1, alpha: 0.06))
-    /// The thin outline around posters.
-    static let stroke = adaptive(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.08))
-    /// Ratings and stars: the system yellow on dark, a deeper gold that stays readable on light.
-    static let gold = adaptive(light: rgb(196, 134, 0), dark: .systemYellow)
-    /// The window's plain background, under a details page's blurred poster.
-    static let canvas = adaptive(light: rgb(236, 241, 244), dark: rgb(2, 18, 25))
-
-    static let background = LinearGradient(
-        colors: [adaptive(light: rgb(245, 248, 250), dark: rgb(10, 32, 42)), canvas],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-
-    /// Where a poster or a cover is still loading or missing.
-    static let placeholder = LinearGradient(
-        colors: [adaptive(light: NSColor(white: 0.9, alpha: 1), dark: NSColor(white: 0.2, alpha: 1)),
-                 adaptive(light: NSColor(white: 0.82, alpha: 1), dark: NSColor(white: 0.11, alpha: 1))],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
-    static func adaptive(light: NSColor, dark: NSColor) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
-        })
-    }
-
-    private static func rgb(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> NSColor {
-        NSColor(srgbRed: red / 255, green: green / 255, blue: blue / 255, alpha: 1)
-    }
-}
-
 // MARK: Flow
 
 /// Lays its views out in lines like words, starting a new line when the width runs out:
@@ -125,6 +83,7 @@ enum PosterCache {
 }
 
 /// Loads a poster and retries a load that was cancelled because the view scrolled away.
+/// Until it comes, a soft light runs over the empty frame; then the picture settles in.
 struct PosterImage: View {
     let url: URL?
 
@@ -137,14 +96,17 @@ struct PosterImage: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .transition(.opacity)
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
             } else {
                 ZStack {
                     Brand.placeholder
                     if failed {
-                        Image(systemName: "film").font(.system(size: 28)).foregroundStyle(.secondary)
+                        Image(systemName: "film")
+                            .font(.system(size: 28, weight: .light))
+                            .foregroundStyle(.tertiary)
                     }
                 }
+                .shimmer(isActive: !failed)
             }
         }
         .clipped()
@@ -167,7 +129,7 @@ struct PosterImage: View {
                 return
             }
             PosterCache.store(decoded, for: url)
-            withAnimation(.easeOut(duration: 0.2)) { image = decoded }
+            withAnimation(.easeOut(duration: 0.45)) { image = decoded }
         } catch {
             if !error.isCancellation { failed = true }
         }
@@ -184,21 +146,93 @@ struct CardAction: Identifiable {
     let id = UUID()
 }
 
-/// Lifts and outlines a card under the mouse pointer, the Mac counterpart of tvOS focus.
+/// The Mac counterpart of tvOS focus: under the mouse pointer a card rises toward the viewer, catches
+/// light from above, and a glint runs across it once.
 struct HoverLift: ViewModifier {
+    var cornerRadius: CGFloat = Radius.card
+    var scale: CGFloat = 1.045
+
     @State private var isHovered = false
+    /// Where the glint is: 0 before the card's left edge, 1 past its right one.
+    @State private var glint: CGFloat = 0
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isDark = colorScheme == .dark
         content
-            .scaleEffect(isHovered ? 1.035 : 1)
-            .shadow(color: .black.opacity(isHovered ? 0.55 : 0.25), radius: isHovered ? 16 : 6, y: isHovered ? 8 : 3)
-            .animation(.easeOut(duration: 0.15), value: isHovered)
-            .onHover { isHovered = $0 }
+            .overlay {
+                LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0)], startPoint: .top, endPoint: .center)
+                    .clipShape(shape)
+                    .opacity(isHovered ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { proxy in
+                        let size = proxy.size
+                        LinearGradient(colors: [.white.opacity(0), .white.opacity(0.26), .white.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: size.width * 0.4, height: size.height * 1.5)
+                            .rotationEffect(.degrees(16))
+                            .offset(x: -size.width * 0.8 + glint * size.width * 1.9, y: -size.height * 0.25)
+                    }
+                    .clipShape(shape)
+                    .allowsHitTesting(false)
+                }
+            }
+            .shadow(
+                color: .black.opacity(isHovered ? (isDark ? 0.55 : 0.22) : (isDark ? 0.32 : 0.1)),
+                radius: isHovered ? 20 : 6,
+                y: isHovered ? 12 : 3
+            )
+            .scaleEffect(isHovered && !reduceMotion ? scale : 1)
+            .animation(Motion.hover, value: isHovered)
+            .onHover { inside in
+                isHovered = inside
+                guard !reduceMotion else { return }
+                if inside {
+                    withAnimation(.easeOut(duration: 0.8)) { glint = 1 }
+                } else {
+                    var reset = Transaction()
+                    reset.disablesAnimations = true
+                    withTransaction(reset) { glint = 0 }
+                }
+            }
+    }
+}
+
+/// Fades a view in and slides it into place the first time it shows: posters as a shelf or a grid
+/// comes in, a page's header as it opens. Only fades when the system asks for less motion.
+struct Reveal: ViewModifier {
+    var delay: Double = 0
+    var edge: Edge = .bottom
+    var distance: CGFloat = 18
+
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let offset = isShown || reduceMotion ? 0 : distance
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(x: edge == .trailing ? offset : edge == .leading ? -offset : 0,
+                    y: edge == .bottom ? offset : edge == .top ? -offset : 0)
+            .onAppear {
+                guard !isShown else { return }
+                withAnimation(reduceMotion ? Motion.fade : Motion.reveal.delay(delay)) { isShown = true }
+            }
     }
 }
 
 extension View {
-    func hoverLift() -> some View { modifier(HoverLift()) }
+    func hoverLift(cornerRadius: CGFloat = Radius.card, scale: CGFloat = 1.045) -> some View {
+        modifier(HoverLift(cornerRadius: cornerRadius, scale: scale))
+    }
+
+    func reveal(delay: Double = 0, from edge: Edge = .bottom, distance: CGFloat = 18) -> some View {
+        modifier(Reveal(delay: delay, edge: edge, distance: distance))
+    }
 
     @ViewBuilder
     func cardActions(_ actions: [CardAction]) -> some View {
@@ -218,44 +252,46 @@ extension View {
 
 struct PosterCard: View {
     let item: MediaItem
-    var width: CGFloat = 170
+    var width: CGFloat = Metrics.posterWidth
     /// Shown on right-click; no menu when empty.
     var actions: [CardAction] = []
 
     var body: some View {
         NavigationLink(value: item) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 PosterImage(url: item.posterURL)
                     .frame(width: width, height: width * 1.5)
-                    .overlay(alignment: .topTrailing) { KindBadge(item: item) }
                     .overlay(alignment: .bottomLeading) {
                         if let badge = item.badge {
+                            // On the poster itself, so white in both themes, over a shade that keeps it readable.
                             Text(badge)
                                 .font(.system(size: 11, weight: .semibold))
-                                .lineLimit(1)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                // On the poster itself, so white in both themes.
                                 .foregroundStyle(.white)
-                                .background(.black.opacity(0.75), in: Capsule())
-                                .padding(7)
+                                .lineLimit(1)
+                                .padding(.horizontal, 10)
+                                .padding(.bottom, 9)
+                                .padding(.top, 28)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.78)], startPoint: .top, endPoint: .bottom))
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Brand.stroke))
+                    .overlay(alignment: .topTrailing) { KindBadge(item: item) }
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(Brand.stroke))
                     .hoverLift()
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(item.title)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(2)
                     if !item.subtitle.isEmpty {
                         Text(item.subtitle)
-                            .font(.system(size: 11))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
+                .padding(.horizontal, 2)
             }
             .frame(width: width, alignment: .leading)
             .contentShape(Rectangle())
@@ -273,6 +309,9 @@ struct PosterCard: View {
 /// scroll from, shelves cover most of it. So, as in the site's slider, arrows on the edges turn the shelf
 /// a screen at a time, shown while the pointer is over it; ⇧ with the wheel turns it a poster at a time,
 /// and a trackpad scrolls it sideways as usual.
+///
+/// The posters come in one after another from the right as the shelf first shows, and the ones cut
+/// by the shelf's edges dim a little, so it reads as a strip that goes on.
 struct MediaRow<Title: View>: View {
     private let allItems: [MediaItem]
     /// Without what kid mode hides.
@@ -289,9 +328,10 @@ struct MediaRow<Title: View>: View {
     @State private var wheelTravel: CGFloat = 0
 
     // Computed: a generic type can't store statics.
-    private static var cardWidth: CGFloat { 170 }
-    private static var spacing: CGFloat { 20 }
-    private static var margin: CGFloat { 28 }
+    private static var cardWidth: CGFloat { Metrics.posterWidth }
+    private static var spacing: CGFloat { Metrics.posterGap }
+    private static var margin: CGFloat { Metrics.margin }
+    private static var arrowSize: CGFloat { 40 }
 
     init(items: [MediaItem], actions: @escaping (MediaItem) -> [CardAction] = { _ in [] }, @ViewBuilder title: () -> Title) {
         self.allItems = items
@@ -307,18 +347,25 @@ struct MediaRow<Title: View>: View {
     }
 
     private var shelf: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 6) {
             title
-                .font(.title2.bold())
+                .font(.sectionTitle)
                 .padding(.horizontal, Self.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Self.spacing) {
-                    ForEach(items) { item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         PosterCard(item: item, width: Self.cardWidth, actions: actions(item))
+                            .reveal(delay: Motion.stagger(index), from: .trailing, distance: 36)
+                            .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                                content
+                                    .opacity(phase.isIdentity ? 1 : 0.5)
+                                    .scaleEffect(phase.isIdentity ? 1 : 0.96, anchor: .bottom)
+                            }
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.vertical, 10)
+                // Room for a lifted poster's shadow, which the scroll view would cut off.
+                .padding(.vertical, 16)
             }
             .contentMargins(.horizontal, Self.margin, for: .scrollContent)
             .scrollPosition(id: $position, anchor: .leading)
@@ -334,7 +381,7 @@ struct MediaRow<Title: View>: View {
                 if inside { watchShiftWheel() } else { stopWatchingShiftWheel() }
             }
             .onDisappear { stopWatchingShiftWheel() }
-            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .animation(Motion.hover, value: isHovered)
         }
     }
 
@@ -351,7 +398,7 @@ struct MediaRow<Title: View>: View {
     private func move(by posters: Int) {
         let target = min(max(firstIndex + posters, 0), max(items.count - pageSize, 0))
         guard items.indices.contains(target) else { return }
-        withAnimation(.easeInOut(duration: 0.3)) { position = items[target].id }
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) { position = items[target].id }
     }
 
     /// While the pointer is over the shelf, ⇧ with the wheel turns it instead of the page. A wheel the
@@ -384,18 +431,14 @@ struct MediaRow<Title: View>: View {
             move(by: back ? -pageSize : pageSize)
         } label: {
             Image(systemName: back ? "chevron.left" : "chevron.right")
-                .font(.system(size: 20, weight: .semibold))
-                .frame(width: 36, height: 72)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CircleButtonStyle(size: Self.arrowSize))
         .help(back ? "Назад" : "Дальше")
         .accessibilityLabel(back ? "Назад" : "Дальше")
         // Level with the middle of the posters.
-        .padding(.top, 10 + (Self.cardWidth * 1.5 - 72) / 2)
-        .padding(.horizontal, 6)
-        .transition(.opacity)
+        .padding(.top, 16 + (Self.cardWidth * 1.5 - Self.arrowSize) / 2)
+        .padding(.horizontal, 10)
+        .transition(.opacity.combined(with: .scale(scale: 0.8)))
     }
 }
 
@@ -406,7 +449,8 @@ extension MediaRow where Title == Text {
     }
 }
 
-/// A grid of posters that asks for more when its last item appears.
+/// A grid of posters that asks for more when its last item appears. Each row rises into place as it
+/// first comes into view.
 struct MediaGrid: View {
     let items: [MediaItem]
     var onReachEnd: () async -> Void = {}
@@ -419,16 +463,18 @@ struct MediaGrid: View {
     @State private var extraPages = 0
     private static let maxExtraPages = 6
 
-    private let columns = [GridItem(.adaptive(minimum: 170, maximum: 170), spacing: 24, alignment: .top)]
+    static let columns = [GridItem(.adaptive(minimum: Metrics.posterWidth, maximum: Metrics.posterWidth), spacing: Metrics.posterGap, alignment: .top)]
 
     var body: some View {
         Group {
             if !items.isEmpty, visible.isEmpty, extraPages >= Self.maxExtraPages || ParentalControl.shared.limit == nil {
                 KidModeEmptyView()
             } else {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
-                    ForEach(visible) { item in
+                LazyVGrid(columns: Self.columns, alignment: .leading, spacing: Metrics.gridRowSpacing) {
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
                         PosterCard(item: item, actions: actions(item))
+                            // A wave along each row; a row further down comes as the page scrolls to it.
+                            .reveal(delay: Motion.stagger(index % 8, step: 0.035))
                             .onAppear {
                                 if item.id == visible.last?.id {
                                     Task { await onReachEnd() }
@@ -452,21 +498,41 @@ struct MediaGrid: View {
 
 // MARK: States
 
+/// An icon in a soft round well, over the words of an empty or failed state.
+private struct StateIcon: View {
+    let systemName: String
+    var tint: Color = .secondary
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: 30, weight: .medium))
+            .foregroundStyle(tint)
+            .frame(width: 76, height: 76)
+            .background(Brand.panel, in: Circle())
+            .overlay(Circle().strokeBorder(Brand.stroke))
+    }
+}
+
 struct ErrorStateView: View {
     let error: Error
     let retry: () async -> Void
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 40))
-                .foregroundStyle(Brand.gold)
+        VStack(spacing: 18) {
+            StateIcon(systemName: "exclamationmark.triangle.fill", tint: Brand.gold)
             Text(error.localizedDescription)
+                .font(.body)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 520)
-            Button("Повторить") { Task { await retry() } }
+                .frame(maxWidth: 480)
+            Button {
+                Task { await retry() }
+            } label: {
+                Label("Повторить", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(GlassButtonStyle(height: 34))
         }
         .padding(40)
+        .reveal(distance: 10)
     }
 }
 
@@ -475,14 +541,16 @@ struct EmptyStateView: View {
     var icon = "tray"
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 40)).foregroundStyle(.secondary)
+        VStack(spacing: 18) {
+            StateIcon(systemName: icon)
             Text(text)
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 480)
         }
         .padding(40)
+        .reveal(distance: 10)
     }
 }
 
@@ -490,11 +558,10 @@ struct EmptyStateView: View {
 struct KidModeEmptyView: View {
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "lock.shield")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
+            StateIcon(systemName: "lock.shield")
+                .padding(.bottom, 4)
             Text("Для выбранного возраста здесь ничего нет")
-                .font(.headline)
+                .font(.title3.weight(.semibold))
             Text("Детский режим скрывает фильмы и сериалы старше \(ParentalControl.shared.limit?.title ?? ""). Возраст меняется в Настройках.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -502,18 +569,22 @@ struct KidModeEmptyView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity)
+        .reveal(distance: 10)
     }
 }
 
-/// Footer for paged grids: spinner, error with retry, or empty state.
+/// Footer for paged grids: empty posters while the first page loads, a spinner for the next ones,
+/// an error with retry, or the empty state.
 struct PagedFooter: View {
     let loader: PagedLoader
     var emptyText: LocalizedStringKey = "Ничего не найдено"
 
     var body: some View {
         Group {
-            if loader.isLoading {
-                ProgressView().padding(30)
+            if loader.isLoading, loader.items.isEmpty {
+                SkeletonGrid()
+            } else if loader.isLoading {
+                SpinnerRing(size: 26).padding(30)
             } else if let error = loader.error {
                 ErrorStateView(error: error) { await loader.loadMore() }
             } else if loader.items.isEmpty, !loader.hasMore {
