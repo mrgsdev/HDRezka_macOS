@@ -294,12 +294,13 @@ struct OnboardingView: View {
                     Link(destination: URL(string: "https://rezka.ag/rules/")!) {
                         Label("Правила сайта HDrezka", systemImage: "doc.text")
                     }
+                    .linkStyleKeepingPalette()
                     Button {
                         openWindow(id: "legal")
                     } label: {
                         Label("Отказ от ответственности и лицензии…", systemImage: "info.circle")
                     }
-                    .buttonStyle(.link)
+                    .linkStyleKeepingPalette()
                 }
                 .font(.callout)
             } else {

@@ -24,6 +24,18 @@ extension View {
         }
     }
 
+    /// The system's blue link, or in «Эко» and «Минимум» a link in their graphite accent, so the
+    /// palette stays monochrome. For a button or a `Link`.
+    @ViewBuilder
+    func linkStyleKeepingPalette() -> some View {
+        if DesignVersion.isStill {
+            buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+        } else {
+            buttonStyle(.link)
+        }
+    }
+
     /// A shadow, except in «Эко» and «Минимум», where each one is an offscreen pass the GPU is spared.
     @ViewBuilder
     func shadowUnlessEco(color: Color, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {

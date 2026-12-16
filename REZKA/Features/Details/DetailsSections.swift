@@ -36,7 +36,7 @@ struct DubPopularityLink: View {
     private var link: some View {
         if DesignVersion.isClassicLayout {
             Button("Не можешь выбрать озвучку?") { isShown.toggle() }
-                .buttonStyle(.link)
+                .linkStyleKeepingPalette()
                 .controlSize(.regular)
         } else {
             Button { isShown.toggle() } label: {

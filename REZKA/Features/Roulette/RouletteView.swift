@@ -251,7 +251,7 @@ struct RouletteView: View {
 
             if model.hasFilters {
                 Button("Сбросить", action: model.resetFilters)
-                    .buttonStyle(.link)
+                    .linkStyleKeepingPalette()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
