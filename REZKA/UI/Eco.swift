@@ -2,18 +2,18 @@ import AppKit
 import ImageIO
 import SwiftUI
 
-// «Эко», the third design: the first design's layout with everything that keeps the CPU and GPU busy
-// for looks taken out, following Apple's energy guidance for Mac apps. Nothing animates, so no frame is
+// «Эко», the third design, and «Минимум», the fourth: the first design's layout with everything that
+// keeps the CPU and GPU busy for looks taken out, following Apple's energy guidance for Mac apps. Nothing animates, so no frame is
 // drawn unless something changed; nothing is blurred, translucent or shadowed, so no offscreen passes;
 // loading marks stand still instead of spinning at the display's frame rate; and posters are decoded at
 // the size they are shown, not the size they were uploaded.
 
 extension View {
-    /// In «Эко», stops every animation and transition in this view and below, and draws loading marks
-    /// that stand still. Put it at the root of each window and sheet.
+    /// In «Эко» and «Минимум», stops every animation and transition in this view and below, and draws
+    /// loading marks that stand still. Put it at the root of each window and sheet.
     @ViewBuilder
     func ecoStill() -> some View {
-        if DesignVersion.isEco {
+        if DesignVersion.isStill {
             transaction { transaction in
                 transaction.animation = nil
                 transaction.disablesAnimations = true
@@ -24,10 +24,10 @@ extension View {
         }
     }
 
-    /// A shadow, except in «Эко», where each one is an offscreen pass the GPU is spared.
+    /// A shadow, except in «Эко» and «Минимум», where each one is an offscreen pass the GPU is spared.
     @ViewBuilder
     func shadowUnlessEco(color: Color, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {
-        if DesignVersion.isEco {
+        if DesignVersion.isStill {
             self
         } else {
             shadow(color: color, radius: radius, x: x, y: y)

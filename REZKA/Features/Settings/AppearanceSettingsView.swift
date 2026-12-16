@@ -46,7 +46,7 @@ struct AppearanceSettingsView: View {
             .onChange(of: appearance) { _, value in AppearancePreference.current = value }
 
             Section("Дизайн") {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     ForEach(DesignVersion.allCases) { version in
                         DesignOption(version: version, isSelected: design == version, isRunning: version == DesignVersion.running) {
                             design = version
@@ -71,8 +71,8 @@ struct AppearanceSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .animation(.easeOut(duration: 0.2), value: design)
 
-                if isLowPower, DesignVersion.running != .eco {
-                    Label("Включён режим энергосбережения macOS. Версия 3 тратит меньше заряда.", systemImage: "leaf")
+                if isLowPower, !DesignVersion.isStill {
+                    Label("Включён режим энергосбережения macOS. Версии 3 и 4 тратят меньше заряда.", systemImage: "leaf")
                         .foregroundStyle(.secondary)
                 }
 
@@ -113,7 +113,7 @@ private struct DesignOption: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 MiniWindow(isDark: colorScheme == .dark, design: version)
-                    .frame(width: 148, height: 84)
+                    .frame(width: 108, height: 61)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.black.opacity(0.12)))
                     .padding(3)
@@ -121,18 +121,18 @@ private struct DesignOption: View {
                         RoundedRectangle(cornerRadius: 13, style: .continuous)
                             .strokeBorder(isSelected ? Color.accentColor : isHovered ? Brand.stroke : .clear, lineWidth: 2.5)
                     }
-                HStack(spacing: 6) {
-                    Text(version.title)
-                        .fontWeight(.semibold)
-                    Text(verbatim: "·")
-                        .foregroundStyle(.tertiary)
+                VStack(spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text(version.title)
+                            .fontWeight(.semibold)
+                        if isRunning {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Color.accentColor)
+                                .help("Сейчас используется")
+                        }
+                    }
                     Text(version.name)
                         .foregroundStyle(.secondary)
-                    if isRunning {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color.accentColor)
-                            .help("Сейчас используется")
-                    }
                 }
                 .font(.callout)
             }
@@ -215,11 +215,13 @@ private struct MiniWindow: View {
 
     /// The first design's flat posters with a tab in the corner, which «Эко» keeps.
     private var isClassic: Bool { design != .cinema }
+    /// «Минимум»'s lines of text in place of posters.
+    private var isText: Bool { design == .text }
 
     private var accent: Color {
         switch design {
         case .classic: Color(red: 0.227, green: 0.573, blue: 0.651)
-        case .eco: isDark ? Color(red: 0.48, green: 0.48, blue: 0.51) : Color(red: 0.3, green: 0.3, blue: 0.33)
+        case .eco, .text: isDark ? Color(red: 0.48, green: 0.48, blue: 0.51) : Color(red: 0.3, green: 0.3, blue: 0.33)
         case .cinema: isDark ? Color(red: 0.949, green: 0.271, blue: 0.416) : Color(red: 0.878, green: 0.208, blue: 0.353)
         }
     }
@@ -228,8 +230,8 @@ private struct MiniWindow: View {
         switch (design, isDark) {
         case (.classic, true): Color(red: 0.01, green: 0.07, blue: 0.1)
         case (.classic, false): Color(red: 0.93, green: 0.95, blue: 0.96)
-        case (.eco, true): .black
-        case (.eco, false): Color(red: 0.91, green: 0.91, blue: 0.92)
+        case (.eco, true), (.text, true): .black
+        case (.eco, false), (.text, false): Color(red: 0.91, green: 0.91, blue: 0.92)
         case (.cinema, true): Color(red: 0.07, green: 0.09, blue: 0.13)
         case (.cinema, false): Color(red: 0.95, green: 0.96, blue: 0.97)
         }
@@ -239,8 +241,8 @@ private struct MiniWindow: View {
         switch (design, isDark) {
         case (.classic, true): Color(red: 0.08, green: 0.14, blue: 0.17)
         case (.classic, false): Color(red: 0.87, green: 0.9, blue: 0.92)
-        case (.eco, true): Color(red: 0.1, green: 0.1, blue: 0.11)
-        case (.eco, false): Color(red: 0.86, green: 0.86, blue: 0.87)
+        case (.eco, true), (.text, true): Color(red: 0.1, green: 0.1, blue: 0.11)
+        case (.eco, false), (.text, false): Color(red: 0.86, green: 0.86, blue: 0.87)
         case (.cinema, true): Color(red: 0.13, green: 0.15, blue: 0.19)
         case (.cinema, false): Color(red: 0.89, green: 0.9, blue: 0.92)
         }
@@ -280,26 +282,39 @@ private struct MiniWindow: View {
             .background(sidebar)
             VStack(alignment: .leading, spacing: 5) {
                 Capsule().fill(isClassic ? line : accent.opacity(0.85)).frame(width: 26, height: 3)
-                HStack(spacing: 4) {
-                    ForEach(posters.indices, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: isClassic ? 1.5 : 2.5, style: .continuous)
-                            .fill(posters[index])
-                            .frame(width: 14, height: 21)
-                            .overlay(alignment: .topTrailing) {
-                                if isClassic {
-                                    // The site's tab in the corner.
-                                    UnevenRoundedRectangle(bottomLeadingRadius: 1)
-                                        .fill(accent)
-                                        .frame(width: 6, height: 2.5)
-                                } else {
-                                    // The dark chip with its dot.
-                                    Capsule()
-                                        .fill(.black.opacity(0.55))
-                                        .frame(width: 6, height: 2.5)
-                                        .padding(1)
-                                }
+                if isText {
+                    // Titles as lines, one to a row, with a hairline between them.
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach([34, 28, 38, 24, 30], id: \.self) { width in
+                            HStack(spacing: 3) {
+                                Capsule().fill(line.opacity(2.2)).frame(width: CGFloat(width), height: 2.5)
+                                Capsule().fill(line).frame(width: 12, height: 2.5)
                             }
-                            .shadow(color: .black.opacity(isClassic ? 0 : 0.25), radius: 1, y: 0.5)
+                            Rectangle().fill(line.opacity(0.5)).frame(width: 52, height: 0.5)
+                        }
+                    }
+                } else {
+                    HStack(spacing: 4) {
+                        ForEach(posters.indices, id: \.self) { index in
+                            RoundedRectangle(cornerRadius: isClassic ? 1.5 : 2.5, style: .continuous)
+                                .fill(posters[index])
+                                .frame(width: 14, height: 21)
+                                .overlay(alignment: .topTrailing) {
+                                    if isClassic {
+                                        // The site's tab in the corner.
+                                        UnevenRoundedRectangle(bottomLeadingRadius: 1)
+                                            .fill(accent)
+                                            .frame(width: 6, height: 2.5)
+                                    } else {
+                                        // The dark chip with its dot.
+                                        Capsule()
+                                            .fill(.black.opacity(0.55))
+                                            .frame(width: 6, height: 2.5)
+                                            .padding(1)
+                                    }
+                                }
+                                .shadow(color: .black.opacity(isClassic ? 0 : 0.25), radius: 1, y: 0.5)
+                        }
                     }
                 }
             }

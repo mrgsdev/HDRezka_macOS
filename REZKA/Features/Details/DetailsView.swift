@@ -34,7 +34,7 @@ struct DetailsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            if DesignVersion.isEco {
+            if DesignVersion.isStill {
                 // No blurred poster behind the page: a large blur is the costliest thing on it.
                 Brand.canvas.ignoresSafeArea()
             } else if DesignVersion.isClassicLayout {
@@ -538,10 +538,13 @@ extension DetailsView {
 
     private func classicHeader(_ details: MediaDetails) -> some View {
         HStack(alignment: .top, spacing: 30) {
-            PosterImage(url: details.posterURL ?? item.posterURL)
-                .frame(width: 240, height: 360)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadowUnlessEco(color: .black.opacity(0.5), radius: 24, y: 10)
+            // «Минимум» has the page without its poster.
+            if !DesignVersion.isText {
+                PosterImage(url: details.posterURL ?? item.posterURL)
+                    .frame(width: 240, height: 360)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .shadowUnlessEco(color: .black.opacity(0.5), radius: 24, y: 10)
+            }
 
             VStack(alignment: .leading, spacing: 14) {
                 Text(details.title)
@@ -626,13 +629,16 @@ extension DetailsView {
     @ViewBuilder
     private func classicPersonChip(_ person: PersonLink) -> some View {
         let chip = HStack(spacing: 6) {
-            PersonPhoto(url: person.photoURL)
-                .frame(width: 22, height: 22)
+            // «Минимум» has the name alone, without the photo.
+            if !DesignVersion.isText {
+                PersonPhoto(url: person.photoURL)
+                    .frame(width: 22, height: 22)
+            }
             Text(person.name)
                 .lineLimit(1)
         }
         .font(.callout)
-        .padding(.leading, 4)
+        .padding(.leading, DesignVersion.isText ? 12 : 4)
         .padding(.trailing, 12)
         .padding(.vertical, 4)
         .background(Brand.panel, in: Capsule())

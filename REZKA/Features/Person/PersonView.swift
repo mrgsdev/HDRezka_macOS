@@ -146,10 +146,13 @@ struct PersonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 HStack(alignment: .top, spacing: 30) {
-                    PosterImage(url: details.photoURL ?? person.photoURL)
-                        .frame(width: 200, height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .shadowUnlessEco(color: .black.opacity(0.4), radius: 20, y: 8)
+                    // «Минимум» has the page without the photo.
+                    if !DesignVersion.isText {
+                        PosterImage(url: details.photoURL ?? person.photoURL)
+                            .frame(width: 200, height: 300)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .shadowUnlessEco(color: .black.opacity(0.4), radius: 20, y: 8)
+                    }
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text(details.name)
@@ -205,7 +208,15 @@ struct PersonView: View {
 struct PersonPhoto: View {
     let url: URL?
 
+    @ViewBuilder
     var body: some View {
+        // «Минимум» shows no photo: the name beside it is enough.
+        if !DesignVersion.isText {
+            photo
+        }
+    }
+
+    private var photo: some View {
         Group {
             if let url {
                 PosterImage(url: url)

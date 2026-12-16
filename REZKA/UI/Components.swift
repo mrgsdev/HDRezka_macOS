@@ -114,6 +114,8 @@ struct PosterImage: View {
     }
 
     private func load() async {
+        // «Минимум» loads no picture: whatever still shows a poster's frame keeps it empty.
+        guard !DesignVersion.isText else { return }
         guard let url else {
             failed = true
             return
@@ -124,7 +126,7 @@ struct PosterImage: View {
         }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
-            let loaded = DesignVersion.isEco ? await PosterDecoder.downsampled(data) : NSImage(data: data)
+            let loaded = DesignVersion.isStill ? await PosterDecoder.downsampled(data) : NSImage(data: data)
             guard let decoded = loaded else {
                 failed = true
                 return
@@ -161,7 +163,7 @@ struct HoverLift: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if DesignVersion.isEco {
+        if DesignVersion.isStill {
             // Still under the pointer: no hover to track and nothing to redraw.
             content
         } else if DesignVersion.isClassicLayout {
@@ -378,7 +380,11 @@ struct MediaRow<Title: View>: View {
     /// Kid mode may hide every card: then the shelf, title and all, is left out.
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassicLayout {
+        if DesignVersion.isText {
+            if !items.isEmpty {
+                TextShelf(items: items, actions: actions, title: title)
+            }
+        } else if DesignVersion.isClassicLayout {
             ClassicMediaRow(items: allItems, actions: actions) { title }
         } else if !items.isEmpty {
             shelf
@@ -507,7 +513,13 @@ struct MediaGrid: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassicLayout {
+        if DesignVersion.isText {
+            if !items.isEmpty, visible.isEmpty {
+                KidModeEmptyView()
+            } else {
+                TextList(items: visible, onReachEnd: onReachEnd, actions: actions)
+            }
+        } else if DesignVersion.isClassicLayout {
             ClassicMediaGrid(items: items, onReachEnd: onReachEnd, actions: actions)
         } else {
             grid

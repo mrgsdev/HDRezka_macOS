@@ -530,9 +530,12 @@ struct StatsView: View {
     private func titleRow(id: String, seconds: Double) -> some View {
         let title = stats.titles[id]
         let row = HStack(spacing: 12) {
-            PosterImage(url: title?.posterURL)
-                .frame(width: 36, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+            // «Минимум» lists the titles without their posters.
+            if !DesignVersion.isText {
+                PosterImage(url: title?.posterURL)
+                    .frame(width: 36, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(title?.name ?? String(localized: "Без названия"))
                     .lineLimit(1)
@@ -616,7 +619,8 @@ struct StatsView: View {
             Label(goalPace(target: target, done: done, elapsed: elapsed, interval: interval, isThisYear: isThisYear),
                   systemImage: done >= target ? "checkmark.seal.fill" : "speedometer")
                 .foregroundStyle(done >= target ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
-            if !films.isEmpty {
+            // «Минимум» counts the films without showing their posters.
+            if !films.isEmpty, !DesignVersion.isText {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(films, id: \.postId) { goalPoster($0.postId) }

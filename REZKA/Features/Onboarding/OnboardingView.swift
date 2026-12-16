@@ -201,8 +201,8 @@ struct OnboardingView: View {
             }
         }
         .onAppear {
-            // The labels float round the picture, except in «Эко», where nothing moves for looks.
-            guard !DesignVersion.isEco else { return }
+            // The labels float round the picture, except in «Эко» and «Минимум».
+            guard !DesignVersion.isStill else { return }
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { isFloating = true }
         }
     }
@@ -360,7 +360,7 @@ struct OnboardingView: View {
                     .font(.callout.weight(.semibold))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(DesignVersion.isEco ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial), in: Capsule())
+                    .background(DesignVersion.isStill ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial), in: Capsule())
                     .overlay(Capsule().strokeBorder(Brand.stroke))
                     .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
                     .offset(Self.chipPlaces[index % Self.chipPlaces.count])

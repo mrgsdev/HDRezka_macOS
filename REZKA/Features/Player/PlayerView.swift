@@ -339,7 +339,7 @@ private struct LoadingBadge: View {
     var body: some View {
         VStack(spacing: 12) {
             Group {
-                if DesignVersion.isEco {
+                if DesignVersion.isStill {
                     // Still: a spinning ring redraws every frame over the video.
                     Image(systemName: "hourglass")
                         .font(.system(size: 30))

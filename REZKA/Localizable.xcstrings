@@ -743,6 +743,16 @@
         }
       }
     },
+    "Без подсказок при наведении на постер: меньше запросов к сайту": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hover cards on posters: fewer requests to the site"
+          }
+        }
+      }
+    },
     "Без размытия, полупрозрачности и теней, которые нагружают видеокарту": {
       "localizations": {
         "en": {
@@ -1043,6 +1053,16 @@
         }
       }
     },
+    "Версия 4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version 4"
+          }
+        }
+      }
+    },
     "Весь мир": {
       "localizations": {
         "en": {
@@ -1123,12 +1143,12 @@
         }
       }
     },
-    "Включён режим энергосбережения macOS. Версия 3 тратит меньше заряда.": {
+    "Включён режим энергосбережения macOS. Версии 3 и 4 тратят меньше заряда.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS Low Power Mode is on. Version 3 uses less battery."
+            "value": "macOS Low Power Mode is on. Versions 3 and 4 use less battery."
           }
         }
       }
@@ -1309,6 +1329,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Everything in this file was already here."
+          }
+        }
+      }
+    },
+    "Всё неподвижно, как в «Эко»: без анимаций, размытия и теней": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything stays still, as in Eco: no animations, blur or shadows"
           }
         }
       }
@@ -2884,6 +2914,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Movie Month"
+          }
+        }
+      }
+    },
+    "Минимум": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimal"
+          }
+        }
+      }
+    },
+    "Монохромная палитра и чёрный фон в тёмной теме": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A monochrome palette and a black background in the dark theme"
           }
         }
       }
@@ -5846,6 +5896,16 @@
         }
       }
     },
+    "Списки вместо полок и сеток: название, год, страна и тип в одну строку": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lists in place of shelves and grids: title, year, country and kind on one line"
+          }
+        }
+      }
+    },
     "Спокойствие, если за Mac садятся дети. Включается в Настройках.": {
       "localizations": {
         "en": {
@@ -6032,6 +6092,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only titles with this IMDb rating or higher"
+          }
+        }
+      }
+    },
+    "Только текст: ни одного постера, обложки или фото, ни одна картинка не загружается": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text only: no posters, covers or photos, not a single picture is loaded"
           }
         }
       }

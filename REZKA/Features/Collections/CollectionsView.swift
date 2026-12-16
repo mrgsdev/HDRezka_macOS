@@ -8,7 +8,9 @@ struct CollectionsView: View {
 
     var body: some View {
         ScrollView {
-            if DesignVersion.isClassicLayout {
+            if DesignVersion.isText {
+                textList
+            } else if DesignVersion.isClassicLayout {
                 classicGrid
             } else {
                 grid
@@ -58,6 +60,56 @@ struct CollectionsView: View {
         }
         .padding(.horizontal, Metrics.margin)
         .padding(.vertical, 24)
+    }
+
+    // MARK: Версия 4
+
+    /// «Минимум»: the collections as a list of names with their counts, no covers to load.
+    private var textList: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            textRow(.announcements, count: nil)
+            Divider()
+            ForEach(model.items) { collection in
+                textRow(collection.listing, count: collection.count)
+                    .onAppear {
+                        if collection.id == model.items.last?.id {
+                            Task { await model.loadMore() }
+                        }
+                    }
+                Divider()
+            }
+            Group {
+                if model.isLoading {
+                    ProgressView().padding(30)
+                } else if let error = model.error {
+                    ErrorStateView(error: error) { await model.loadMore() }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: 900, alignment: .leading)
+        .padding(28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func textRow(_ listing: Listing, count: Int?) -> some View {
+        NavigationLink(value: listing) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(listing.title)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                if let count {
+                    Text(count, format: .number)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            .font(.system(size: 13))
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Версия 1

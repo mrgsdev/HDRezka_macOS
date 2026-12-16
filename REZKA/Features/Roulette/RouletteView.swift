@@ -184,7 +184,7 @@ struct RouletteView: View {
                 .accessibilityLabel("Режим")
 
             Button {
-                Task { await model.roll(animated: mode == .reel && !withoutAnimation && !DesignVersion.isEco) }
+                Task { await model.roll(animated: mode == .reel && !withoutAnimation && !DesignVersion.isStill) }
             } label: {
                 if mode == .scratch {
                     Label(model.phase == .done ? "Новая карта" : "Взять карту", systemImage: "rectangle.portrait.on.rectangle.portrait.angled.fill")
@@ -199,8 +199,8 @@ struct RouletteView: View {
             // Nothing to roll from until the first list has come, unless it failed and a roll should retry.
             .disabled(model.isBusy || (model.reel.isEmpty && model.error == nil))
 
-            // «Эко» never spins the reel, so there is nothing to switch off.
-            if mode == .reel, !DesignVersion.isEco {
+            // «Эко» and «Минимум» never spin the reel, so there is nothing to switch off.
+            if mode == .reel, !DesignVersion.isStill {
                 Toggle("Без анимации", isOn: $withoutAnimation)
                     .toggleStyle(.switch)
                     .controlSize(.small)
@@ -298,7 +298,7 @@ struct RouletteView: View {
             .fixedSize()
 
             Button {
-                Task { await model.roll(animated: mode == .reel && !withoutAnimation && !DesignVersion.isEco) }
+                Task { await model.roll(animated: mode == .reel && !withoutAnimation && !DesignVersion.isStill) }
             } label: {
                 if mode == .scratch {
                     Label(model.phase == .done ? "Новая карта" : "Взять карту", systemImage: "rectangle.portrait.on.rectangle.portrait.angled.fill")
@@ -314,8 +314,8 @@ struct RouletteView: View {
             // Nothing to roll from until the first list has come, unless it failed and a roll should retry.
             .disabled(model.isBusy || (model.reel.isEmpty && model.error == nil))
 
-            // «Эко» never spins the reel, so there is nothing to switch off.
-            if mode == .reel, !DesignVersion.isEco {
+            // «Эко» and «Минимум» never spin the reel, so there is nothing to switch off.
+            if mode == .reel, !DesignVersion.isStill {
                 Toggle("Без анимации", isOn: $withoutAnimation)
                     .toggleStyle(.switch)
                     .controlSize(.small)
@@ -342,7 +342,7 @@ private struct RouletteReel: View {
             TimelineView(.animation(paused: model.spin == nil)) { context in
                 let position = model.spin?.position(at: context.date) ?? model.position
                 ZStack {
-                    if !DesignVersion.isEco {
+                    if !DesignVersion.isStill {
                         glow(width: width)
                     }
                     ForEach(visibleIndices(around: position), id: \.self) { index in
@@ -368,7 +368,7 @@ private struct RouletteReel: View {
         let poster = ReelCard(item: item, width: width, isLit: away < 0.5)
             .scaleEffect(max(Self.minScale, 1 - Self.shrink * away))
             .opacity(1 - 0.28 * min(away, 2.5))
-            .blur(radius: DesignVersion.isEco ? 0 : min(away, 2) * 1.2)
+            .blur(radius: DesignVersion.isStill ? 0 : min(away, 2) * 1.2)
             .offset(x: offset(for: CGFloat(distance), width: width))
             .zIndex(-Double(away))
         if isPick {

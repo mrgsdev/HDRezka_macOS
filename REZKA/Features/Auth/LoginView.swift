@@ -9,8 +9,8 @@ struct LoginView: View {
     @State private var isLoading = false
     @State private var errorText: String?
     /// Once per launch, before the form: posters orbiting the logo, the last one becoming the background.
-    /// Not in «Эко»: five seconds of posters in flight.
-    @State private var showsIntro = !LoginView.introShown && !DesignVersion.isEco
+    /// Not in «Эко» or «Минимум»: five seconds of posters in flight.
+    @State private var showsIntro = !LoginView.introShown && !DesignVersion.isStill
     /// The intro ends on the first photo, so the screen starts there after it.
     @State private var backdrop = LoginView.introShown ? Int.random(in: 0..<Self.backdrops.count) : 0
 
@@ -100,8 +100,8 @@ struct LoginView: View {
         // Another photo every so often, crossfading.
         .task {
             while !Task.isCancelled {
-                // «Эко» keeps one photo: no timer waking the app to change it.
-                guard !DesignVersion.isEco else { return }
+                // «Эко» and «Минимум» keep one photo: no timer waking the app to change it.
+                guard !DesignVersion.isStill else { return }
                 try? await Task.sleep(for: .seconds(12))
                 withAnimation(.easeInOut(duration: 1.6)) { backdrop = (backdrop + 1) % Self.backdrops.count }
             }
