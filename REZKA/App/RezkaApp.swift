@@ -39,6 +39,7 @@ struct RezkaApp: App {
 
         Window("Обновление REZKA", id: "update") {
             UpdateView()
+                .ecoStill()
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -48,6 +49,7 @@ struct RezkaApp: App {
 
         Window("Версии REZKA", id: "versions") {
             VersionsView()
+                .ecoStill()
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -57,6 +59,7 @@ struct RezkaApp: App {
 
         Window("Горячие клавиши", id: "shortcuts") {
             ShortcutsView()
+                .ecoStill()
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
@@ -66,6 +69,7 @@ struct RezkaApp: App {
 
         Window("Отказ от ответственности и лицензии", id: "legal") {
             LegalView()
+                .ecoStill()
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)

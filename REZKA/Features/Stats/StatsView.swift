@@ -124,7 +124,7 @@ struct StatsView: View {
                     .monospacedDigit()
             }
             .buttonStyle(GlassButtonStyle(height: 32))
-            .sheet(isPresented: $showsAchievements) { AchievementsView() }
+            .sheet(isPresented: $showsAchievements) { AchievementsView().ecoStill() }
             Menu {
                 Button("Экспортировать итоги…", systemImage: "square.and.arrow.up") { exportRecap() }
                 Button("Импортировать итоги…", systemImage: "square.and.arrow.down") { isImporting = true }
@@ -307,7 +307,7 @@ struct StatsView: View {
                 Label("Достижения \(AchievementTracker.shared.earned.count)/\(Achievement.all.count)", systemImage: "medal.fill")
                     .monospacedDigit()
             }
-            .sheet(isPresented: $showsAchievements) { AchievementsView() }
+            .sheet(isPresented: $showsAchievements) { AchievementsView().ecoStill() }
             Menu {
                 Button("Экспортировать итоги…", systemImage: "square.and.arrow.up") { exportRecap() }
                 Button("Импортировать итоги…", systemImage: "square.and.arrow.down") { isImporting = true }

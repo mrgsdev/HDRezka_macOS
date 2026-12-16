@@ -25,6 +25,7 @@ struct ParentalSection: View {
         }
         .sheet(item: $sheet) { mode in
             ParentalSheet(mode: mode)
+                .ecoStill()
         }
     }
 }

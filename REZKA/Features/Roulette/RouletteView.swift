@@ -739,9 +739,11 @@ private struct LoadingPill: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 11)
-        .background(.regularMaterial, in: Capsule())
+        // «Эко» and «Минимум»: an opaque fill, with no blur behind it and no shadow under it.
+        .background(DesignVersion.isStill ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+                    in: Capsule())
         .overlay(Capsule().strokeBorder(Brand.stroke))
-        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+        .shadowUnlessEco(color: .black.opacity(0.25), radius: 12, y: 4)
         .transition(.opacity)
     }
 }

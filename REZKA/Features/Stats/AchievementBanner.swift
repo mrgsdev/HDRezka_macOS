@@ -18,7 +18,7 @@ enum AchievementBanner {
     private static func showNext() {
         guard !queue.isEmpty, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let achievement = queue.removeFirst()
-        let host = NSHostingView(rootView: AchievementBannerView(achievement: achievement) { hide() })
+        let host = NSHostingView(rootView: AchievementBannerView(achievement: achievement) { hide() }.ecoStill())
         let size = host.fittingSize
         let frame = screen.visibleFrame
         let panel = NSPanel(
@@ -35,7 +35,12 @@ enum AchievementBanner {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.alphaValue = 0
         panel.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.25; panel.animator().alphaValue = 1 }
+        if DesignVersion.isStill {
+            // «Эко» and «Минимум» show it at once, without the fade.
+            panel.alphaValue = 1
+        } else {
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.25; panel.animator().alphaValue = 1 }
+        }
         self.panel = panel
         hideTask = Task {
             try? await Task.sleep(for: .seconds(5))
@@ -48,7 +53,7 @@ enum AchievementBanner {
         hideTask?.cancel()
         guard let panel else { return }
         self.panel = nil
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.3; panel.animator().alphaValue = 0 } completionHandler: {
+        NSAnimationContext.runAnimationGroup { $0.duration = DesignVersion.isStill ? 0 : 0.3; panel.animator().alphaValue = 0 } completionHandler: {
             MainActor.assumeIsolated {
                 panel.orderOut(nil)
                 showNext()
