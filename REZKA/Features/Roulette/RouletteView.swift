@@ -36,11 +36,14 @@ struct RouletteView: View {
                                 // A new card, a new foil.
                                 .id(item?.id ?? "")
                                 .frame(maxWidth: .infinity)
+                        } else if DesignVersion.isText {
+                            TextReel(model: model)
                         } else {
                             RouletteReel(model: model)
                         }
                     }
-                    .frame(height: 420)
+                    // «Минимум»'s reel is a few lines of text and needs less room.
+                    .frame(height: DesignVersion.isText && mode == .reel ? 200 : 420)
                     .overlay {
                         if model.phase == .loading { LoadingPill() }
                     }
@@ -521,12 +524,15 @@ private struct RouletteResult: View {
 
     private var classicBody: some View {
         VStack(spacing: 10) {
-            Text(model.item.title)
-                .font(.title.bold())
-                .multilineTextAlignment(.center)
-            if !model.item.subtitle.isEmpty {
-                Text(model.item.subtitle)
-                    .foregroundStyle(.secondary)
+            // «Минимум»'s reel already shows the title in large type right above.
+            if !DesignVersion.isText {
+                Text(model.item.title)
+                    .font(.title.bold())
+                    .multilineTextAlignment(.center)
+                if !model.item.subtitle.isEmpty {
+                    Text(model.item.subtitle)
+                        .foregroundStyle(.secondary)
+                }
             }
             if let details = model.details {
                 if let ratings = details.info("Рейтинги") {
@@ -745,5 +751,50 @@ private struct LoadingPill: View {
         .overlay(Capsule().strokeBorder(Brand.stroke))
         .shadowUnlessEco(color: .black.opacity(0.25), radius: 12, y: 4)
         .transition(.opacity)
+    }
+}
+
+/// «Минимум»'s reel: the title under the middle in large type, its neighbours dimmed above and below,
+/// like a slot machine's window. No posters: the reel loads no picture. The pick opens its page.
+private struct TextReel: View {
+    let model: RouletteModel
+
+    var body: some View {
+        let middle = Int(model.position.rounded())
+        VStack(spacing: 12) {
+            line(at: middle - 1)
+            if model.reel.indices.contains(middle) {
+                let item = model.reel[middle]
+                let title = VStack(spacing: 4) {
+                    Text(item.title)
+                        .font(.system(size: 26, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    if !item.subtitle.isEmpty {
+                        Text(item.subtitle)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if model.phase == .done {
+                    NavigationLink(value: item) { title }
+                        .buttonStyle(.plain)
+                        .help("Открыть карточку")
+                } else {
+                    title
+                }
+            }
+            line(at: middle + 1)
+        }
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private func line(at index: Int) -> some View {
+        Text(model.reel.indices.contains(index) ? model.reel[index].title : " ")
+            .font(.system(size: 15))
+            .foregroundStyle(.tertiary)
+            .lineLimit(1)
+            .accessibilityHidden(true)
     }
 }
