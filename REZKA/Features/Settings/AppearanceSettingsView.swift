@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Settings → Оформление: the theme, the interface language and the app's design.
@@ -5,6 +6,7 @@ struct AppearanceSettingsView: View {
     @State private var appearance = AppearancePreference.current
     @State private var language = AppLanguage.current
     @State private var design = DesignVersion.chosen
+    @State private var isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     /// The language the app runs in; another choice takes a relaunch.
     private static let launchLanguage = AppLanguage.current
@@ -69,6 +71,11 @@ struct AppearanceSettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .animation(.easeOut(duration: 0.2), value: design)
 
+                if isLowPower, DesignVersion.running != .eco {
+                    Label("Включён режим энергосбережения macOS. Версия 3 тратит меньше заряда.", systemImage: "leaf")
+                        .foregroundStyle(.secondary)
+                }
+
                 HStack {
                     Text(design == DesignVersion.running ? "Этот дизайн сейчас используется." : "REZKA перезапустится в выбранном дизайне.")
                         .foregroundStyle(.secondary)
@@ -83,6 +90,9 @@ struct AppearanceSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
+            isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
         // Room for the language's relaunch row too, so the window keeps its size when it shows.
         .frame(width: 560, height: DesignVersion.isClassicLayout ? 620 : 660)
     }

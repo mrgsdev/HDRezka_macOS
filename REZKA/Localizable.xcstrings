@@ -1123,6 +1123,16 @@
         }
       }
     },
+    "Включён режим энергосбережения macOS. Версия 3 тратит меньше заряда.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS Low Power Mode is on. Version 3 uses less battery."
+          }
+        }
+      }
+    },
     "Во весь экран": {
       "localizations": {
         "en": {
