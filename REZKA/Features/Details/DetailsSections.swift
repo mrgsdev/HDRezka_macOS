@@ -15,15 +15,7 @@ struct DubPopularityLink: View {
     @State private var overTable = false
 
     var body: some View {
-        Button { isShown.toggle() } label: {
-            Text("Не можешь выбрать озвучку?")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Brand.rose)
-                .underline(overLink, color: Brand.rose.opacity(0.6))
-                .frame(height: 38)
-                .contentShape(Rectangle())
-        }
-            .buttonStyle(.plain)
+        link
             .onHover { inside in
                 overLink = inside
                 hoverChanged()
@@ -38,6 +30,25 @@ struct DubPopularityLink: View {
                     hoverChanged()
                 }
             }
+    }
+
+    @ViewBuilder
+    private var link: some View {
+        if DesignVersion.isClassic {
+            Button("Не можешь выбрать озвучку?") { isShown.toggle() }
+                .buttonStyle(.link)
+                .controlSize(.regular)
+        } else {
+            Button { isShown.toggle() } label: {
+                Text("Не можешь выбрать озвучку?")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Brand.rose)
+                    .underline(overLink, color: Brand.rose.opacity(0.6))
+                    .frame(height: 38)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     /// A short pause either way: passing over the link doesn't open the table, and moving
@@ -106,12 +117,18 @@ private struct DubPopularityTable: View {
             .padding(.vertical, 5)
             .background(alignment: .leading) {
                 GeometryReader { proxy in
-                    LinearGradient(colors: [Brand.rose.opacity(0.22), Brand.rose.opacity(0.42)], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: proxy.size.width * min(max(entry.percent, 0), 100) / 100)
+                    Group {
+                        if DesignVersion.isClassic {
+                            Color.accentColor.opacity(0.35)
+                        } else {
+                            LinearGradient(colors: [Brand.rose.opacity(0.22), Brand.rose.opacity(0.42)], startPoint: .leading, endPoint: .trailing)
+                        }
+                    }
+                    .frame(width: proxy.size.width * min(max(entry.percent, 0), 100) / 100)
                 }
             }
             .background(Brand.panel)
-            .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 6 : Radius.small, style: DesignVersion.isClassic ? .circular : .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -261,7 +278,17 @@ struct EpisodesSection: View {
 
     private let columns = [GridItem(.adaptive(minimum: 200, maximum: 240), spacing: 16, alignment: .top)]
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            classicBody
+        } else {
+            cinemaBody
+        }
+    }
+
+    @ViewBuilder
+    private var cinemaBody: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionHeader(Text("Серии")) {
                 if model.seasons.count == 1, let season = model.selectedSeason {
@@ -314,6 +341,53 @@ struct EpisodesSection: View {
             }
         }
         .padding(.horizontal, Metrics.margin)
+    }
+
+    // The first design's section, as it was.
+    @ViewBuilder
+    private var classicBody: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                SectionTitle(text: "Серии")
+                    .padding(.trailing, -28)
+                if model.seasons.count > 1 {
+                    Picker("Сезон", selection: Binding(
+                        get: { model.selectedSeason?.id ?? "" },
+                        set: { model.selectedSeasonId = $0 }
+                    )) {
+                        ForEach(model.seasons) { Text($0.title).tag($0.id) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                } else if let season = model.selectedSeason {
+                    Text(season.title).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.leading, 28)
+
+            if model.isLoadingEpisodes {
+                ProgressView().padding(.horizontal, 28)
+            } else if let error = model.episodesError {
+                Text(error.localizedDescription)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 28)
+            } else if let season = model.selectedSeason {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                    ForEach(season.episodes) { episode in
+                        let scheduled = model.scheduleEpisode(for: episode)
+                        ClassicEpisodeCard(
+                            episode: episode,
+                            entry: progress.entry(postId: details.postId, seasonId: episode.seasonId, episodeId: episode.id),
+                            isWatched: scheduled.map { model.watchedEpisodes.contains($0.id) } ?? false,
+                            onToggleWatched: scheduled.map { scheduled in { Task { await model.toggleWatched(scheduled) } } }
+                        ) {
+                            model.play(episode: episode)
+                        }
+                    }
+                }
+                .padding(.horizontal, 28)
+            }
+        }
     }
 }
 
@@ -408,7 +482,17 @@ struct ScheduleSection: View {
 
     @State private var seasonId: String?
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            classicBody
+        } else {
+            cinemaBody
+        }
+    }
+
+    @ViewBuilder
+    private var cinemaBody: some View {
         let season = seasons.first { $0.id == seasonId } ?? seasons[0]
         VStack(alignment: .leading, spacing: 18) {
             SectionHeader("График выхода серий")
@@ -434,6 +518,39 @@ struct ScheduleSection: View {
             .frame(maxWidth: 1100, alignment: .leading)
         }
         .padding(.horizontal, Metrics.margin)
+    }
+
+    // The first design's section, as it was.
+    @ViewBuilder
+    private var classicBody: some View {
+        let season = seasons.first { $0.id == seasonId } ?? seasons[0]
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                Text("График выхода серий")
+                    .font(.title2.bold())
+                if seasons.count > 1 {
+                    Picker("Сезон", selection: Binding(get: { season.id }, set: { seasonId = $0 })) {
+                        ForEach(seasons) { Text($0.title).tag($0.id) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+
+            VStack(spacing: 0) {
+                ForEach(season.episodes) { episode in
+                    ClassicScheduleRow(episode: episode, isWatched: model.watchedEpisodes.contains(episode.id)) {
+                        Task { await model.toggleWatched(episode) }
+                    }
+                    if episode.id != season.episodes.last?.id {
+                        Divider().opacity(0.4)
+                    }
+                }
+            }
+            .background(Brand.panel, in: RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: 1100, alignment: .leading)
+        }
+        .padding(.horizontal, 28)
     }
 }
 
@@ -496,7 +613,17 @@ struct FranchiseSection: View {
     @State private var isExpanded = false
     private let collapsedCount = 6
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            classicBody
+        } else {
+            cinemaBody
+        }
+    }
+
+    @ViewBuilder
+    private var cinemaBody: some View {
         let isCollapsible = franchise.parts.count > collapsedCount
         let parts = isCollapsible && !isExpanded ? Array(franchise.parts.prefix(collapsedCount)) : franchise.parts
         VStack(alignment: .leading, spacing: 18) {
@@ -529,6 +656,43 @@ struct FranchiseSection: View {
             .animation(Motion.reveal, value: isExpanded)
         }
         .padding(.horizontal, Metrics.margin)
+    }
+
+    // The first design's section, as it was.
+    @ViewBuilder
+    private var classicBody: some View {
+        let isCollapsible = franchise.parts.count > collapsedCount
+        let parts = isCollapsible && !isExpanded ? Array(franchise.parts.prefix(collapsedCount)) : franchise.parts
+        VStack(alignment: .leading, spacing: 14) {
+            Text(franchise.title)
+                .font(.title2.bold())
+
+            VStack(spacing: 0) {
+                ForEach(parts) { part in
+                    ClassicFranchiseRow(part: part)
+                    if part.id != parts.last?.id || isCollapsible {
+                        Divider().opacity(0.4)
+                    }
+                }
+                if isCollapsible {
+                    Button {
+                        isExpanded.toggle()
+                    } label: {
+                        Label(isExpanded ? "Свернуть" : "Показать все (\(franchise.parts.count))",
+                              systemImage: isExpanded ? "chevron.up" : "chevron.down")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Color.accentColor)
+                }
+            }
+            .background(Brand.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: 1100, alignment: .leading)
+        }
+        .padding(.horizontal, 28)
     }
 }
 
@@ -597,7 +761,17 @@ struct CommentsSection: View {
 
     @State private var revealedSpoilers: Set<String> = []
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            classicBody
+        } else {
+            cinemaBody
+        }
+    }
+
+    @ViewBuilder
+    private var cinemaBody: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionHeader(Text("Отзывы")) {
                 Text(verbatim: "\(max(total, model.comments.count))")
@@ -643,6 +817,52 @@ struct CommentsSection: View {
             }
         }
         .padding(.horizontal, Metrics.margin)
+    }
+
+    // The first design's section, as it was.
+    @ViewBuilder
+    private var classicBody: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Отзывы (\(max(total, model.comments.count)))")
+                .font(.title2.bold())
+
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(model.comments) { comment in
+                    ClassicCommentCard(
+                        comment: comment,
+                        isRevealed: revealedSpoilers.contains(comment.id),
+                        isLiking: model.likingComments.contains(comment.id),
+                        toggleSpoiler: {
+                            if revealedSpoilers.contains(comment.id) {
+                                revealedSpoilers.remove(comment.id)
+                            } else {
+                                revealedSpoilers.insert(comment.id)
+                            }
+                        },
+                        toggleLike: { Task { await model.toggleLike(comment) } }
+                    )
+                }
+            }
+
+            if let error = model.commentsError {
+                Text(error.localizedDescription)
+                    .foregroundStyle(.secondary)
+            }
+            if model.commentsError != nil || model.hasMoreComments {
+                Button {
+                    Task { await model.loadMoreComments() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if model.isLoadingComments { ProgressView().controlSize(.small) }
+                        Text(model.commentsError != nil ? "Повторить" : "Показать ещё отзывы")
+                    }
+                }
+                .disabled(model.isLoadingComments)
+            } else if model.isLoadingComments {
+                ProgressView()
+            }
+        }
+        .padding(.horizontal, 28)
     }
 }
 
@@ -769,6 +989,218 @@ private struct LikeButton: View {
         .accessibilityLabel(isLiked ? "Убрать лайк" : "Поддерживаю!")
         .accessibilityValue("\(likes)")
         .animation(Motion.hover, value: isLiked)
-        .symbolEffect(.bounce, value: isLiked)
+        // The first design's thumb didn't bounce: its value never changes there.
+        .symbolEffect(.bounce, value: DesignVersion.isClassic ? false : isLiked)
+    }
+}
+
+// MARK: - Версия 1
+
+// The first design's episode tiles, table rows and review cards, as they were before «Кинозал».
+
+/// A section title in the details page, aligned with the header.
+private struct SectionTitle: View {
+    let text: LocalizedStringKey
+
+    var body: some View {
+        Text(text)
+            .font(.title2.bold())
+            .padding(.horizontal, 28)
+    }
+}
+
+private struct ClassicEpisodeCard: View {
+    let episode: Episode
+    let entry: WatchProgressStore.Entry?
+    /// Marked "просмотрено" on the site.
+    var isWatched = false
+    /// Set when the episode is in the site's schedule, so its mark can be changed from the context menu.
+    var onToggleWatched: (() -> Void)? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .bottomLeading) {
+                Brand.placeholder
+                Image(systemName: "play.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Color.primary.opacity(0.25))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(episode.title)
+                            .font(.headline)
+                            .lineLimit(2)
+                        Spacer()
+                        if entry?.isFinished == true || isWatched {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        }
+                    }
+                    if let entry, !entry.isFinished, !isWatched {
+                        ProgressView(value: entry.fraction)
+                            .tint(.accentColor)
+                    }
+                }
+                .padding(12)
+            }
+            .frame(height: 110)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .hoverLift()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(action: action) {
+                Label("Смотреть", systemImage: "play.fill")
+            }
+            if let onToggleWatched {
+                Button(action: onToggleWatched) {
+                    Label(isWatched ? "Снять отметку «просмотрено»" : "Отметить просмотренной",
+                          systemImage: isWatched ? "eye.slash" : "eye")
+                }
+            }
+        }
+    }
+}
+
+private struct ClassicScheduleRow: View {
+    let episode: ScheduleEpisode
+    let isWatched: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 18) {
+            Text(episode.label)
+                .font(.headline)
+                .frame(width: 90, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(episode.title.isEmpty ? String(localized: "Без названия") : episode.title)
+                    .lineLimit(1)
+                if let original = episode.originalTitle {
+                    Text(original)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            Text(episode.date)
+                .foregroundStyle(.secondary)
+            Label(episode.isReleased ? "Вышла" : "Ожидается",
+                  systemImage: episode.isReleased ? "checkmark.circle.fill" : "clock")
+                .font(.callout)
+                .foregroundStyle(episode.isReleased ? .green : .orange)
+                .frame(width: 110, alignment: .leading)
+            Button(action: onToggle) {
+                Label(isWatched ? "Просмотрено" : "Не просмотрено", systemImage: isWatched ? "eye.fill" : "eye.slash")
+                    .frame(width: 140, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(isWatched ? Color.accentColor : .secondary)
+            .help(isWatched ? "Удалить эпизод из просмотренных" : "Отметить эпизод как просмотренный")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+}
+
+/// A part of the franchise; the one being viewed is marked and not a link.
+private struct ClassicFranchiseRow: View {
+    let part: FranchisePart
+    @State private var isHovered = false
+
+    var body: some View {
+        if let path = part.path {
+            NavigationLink(value: MediaItem(path: path, title: part.title, subtitle: part.year, posterURL: nil, kind: .unknown, badge: nil)) {
+                content
+            }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
+        HStack(spacing: 18) {
+            Text("Часть \(part.number)")
+                .font(.headline)
+                .frame(width: 90, alignment: .leading)
+            Text(part.title)
+                .lineLimit(1)
+                .foregroundStyle(part.isCurrent ? Color.accentColor : .primary)
+                .help(part.title)
+            Spacer()
+            Text(part.year)
+                .foregroundStyle(.secondary)
+            Group {
+                if part.isCurrent {
+                    Text("Сейчас")
+                        .font(.callout.bold())
+                        .foregroundStyle(Color.accentColor)
+                } else if let rating = part.rating {
+                    Label(rating, systemImage: "star.fill")
+                        .font(.callout)
+                        .foregroundStyle(Brand.gold)
+                }
+            }
+            .frame(width: 80, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(isHovered ? Brand.hover : .clear)
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct ClassicCommentCard: View {
+    let comment: Comment
+    let isRevealed: Bool
+    let isLiking: Bool
+    let toggleSpoiler: () -> Void
+    let toggleLike: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(comment.author)
+                    .font(.headline)
+                Text(comment.date)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if comment.canLike {
+                    LikeButton(likes: comment.likes, isLiked: comment.isLiked, isBusy: isLiking, action: toggleLike)
+                } else if comment.likes > 0 {
+                    Label("\(comment.likes)", systemImage: "hand.thumbsup.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            if comment.hasSpoiler {
+                Button(isRevealed ? "Скрыть спойлер" : "Показать спойлер", action: toggleSpoiler)
+                    .buttonStyle(.link)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: 900, alignment: .leading)
+        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 12))
+        // Replies step in under their parent.
+        .padding(.leading, CGFloat(min(comment.depth, 4)) * 36)
+    }
+
+    private var text: AttributedString {
+        var result = AttributedString()
+        for part in comment.parts {
+            var piece = AttributedString(part.isSpoiler && !isRevealed ? String(localized: "[спойлер]") : part.text)
+            if part.isSpoiler { piece.foregroundColor = .orange }
+            result += piece
+        }
+        return result
     }
 }

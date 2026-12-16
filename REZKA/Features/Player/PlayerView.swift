@@ -92,7 +92,7 @@ struct PlayerView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                     .background(.black.opacity(0.55), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.1)))
+                    .overlay(Capsule().strokeBorder(.white.opacity(DesignVersion.isClassic ? 0 : 0.1)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -338,9 +338,15 @@ private struct LoadingBadge: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            // The app's rose arc, on a white track that reads over any picture.
-            SpinnerRing(size: 40, lineWidth: 4, track: .white.opacity(0.15))
-                .padding(.bottom, 4)
+            Group {
+                if DesignVersion.isClassic {
+                    ClassicSpinningRing()
+                } else {
+                    // The app's rose arc, on a white track that reads over any picture.
+                    SpinnerRing(size: 40, lineWidth: 4, track: .white.opacity(0.15))
+                }
+            }
+            .padding(.bottom, 4)
             switch kind {
             case .starting: Text("Загружаем видео…").font(.title3.weight(.semibold))
             case .buffering: Text("Загружается…").font(.title3.weight(.semibold))
@@ -356,8 +362,8 @@ private struct LoadingBadge: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 28)
         .padding(.vertical, 20)
-        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(.white.opacity(0.1)))
+        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 16 : Radius.hero, style: DesignVersion.isClassic ? .circular : .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(.white.opacity(DesignVersion.isClassic ? 0 : 0.1)))
         .environment(\.colorScheme, .dark)
     }
 }
@@ -378,16 +384,45 @@ private struct RecoveryNote: View {
                     .foregroundStyle(.white.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button("Понятно", action: onClose)
-                .buttonStyle(GlassButtonStyle(height: 28))
+            if DesignVersion.isClassic {
+                Button("Понятно", action: onClose)
+                    .controlSize(.small)
+            } else {
+                Button("Понятно", action: onClose)
+                    .buttonStyle(GlassButtonStyle(height: 28))
+            }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .frame(maxWidth: 520)
-        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(.white.opacity(0.1)))
+        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 14 : Radius.panel, style: DesignVersion.isClassic ? .circular : .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(.white.opacity(DesignVersion.isClassic ? 0 : 0.1)))
         .environment(\.colorScheme, .dark)
+    }
+}
+
+// MARK: - Версия 1
+
+/// The first design's loading mark: a white arc running round a faint ring, as web players show.
+private struct ClassicSpinningRing: View {
+    /// Seconds per turn.
+    private let period = 0.9
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+            ZStack {
+                Circle()
+                    .stroke(.white.opacity(0.15), lineWidth: 4)
+                Circle()
+                    .trim(from: 0, to: 0.3)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(turn * 360))
+            }
+            .frame(width: 40, height: 40)
+        }
+        .accessibilityHidden(true)
     }
 }
 

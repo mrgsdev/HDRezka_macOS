@@ -121,7 +121,16 @@ struct LoadingView: View {
     var text: LocalizedStringKey?
     var size: CGFloat = 34
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ProgressView()
+        } else {
+            spinner
+        }
+    }
+
+    private var spinner: some View {
         VStack(spacing: 14) {
             SpinnerRing(size: size)
             if let text {
@@ -148,7 +157,17 @@ struct SpinnerRing: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            // The first design's system spinner.
+            ProgressView().controlSize(size <= 20 ? .small : .regular)
+        } else {
+            ring
+        }
+    }
+
+    private var ring: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9
             ZStack {

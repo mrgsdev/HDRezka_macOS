@@ -37,13 +37,24 @@ struct MainView: View {
                     .padding(.vertical, 10)
             }
             .safeAreaInset(edge: .bottom) {
-                SettingsLink {
-                    Label("Настройки", systemImage: "gearshape")
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if DesignVersion.isClassic {
+                    SettingsLink {
+                        Label("Настройки", systemImage: "gearshape")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                } else {
+                    SettingsLink {
+                        Label("Настройки", systemImage: "gearshape")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(SidebarFooterButtonStyle())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
                 }
-                .buttonStyle(SidebarFooterButtonStyle())
-                .padding(.horizontal, 10)
-                .padding(.vertical, 10)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
@@ -57,7 +68,8 @@ struct MainView: View {
                 // One section gives way to the next with a quick crossfade instead of a cut.
                 .transition(.opacity)
             }
-            .animation(.easeOut(duration: 0.18), value: item)
+            // The first design cut straight to the next section.
+            .animation(DesignVersion.isClassic ? nil : .easeOut(duration: 0.18), value: item)
             .background(Brand.background)
         }
         .sheet(isPresented: $router.showsOnboarding) { OnboardingView() }

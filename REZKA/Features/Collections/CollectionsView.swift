@@ -8,48 +8,86 @@ struct CollectionsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.posterGap) {
-                    CollectionCard(listing: .announcements, coverURL: nil, count: nil, icon: "megaphone.fill")
-                        .reveal()
-                    ForEach(Array(model.items.enumerated()), id: \.element.id) { index, collection in
-                        CollectionCard(listing: collection.listing, coverURL: collection.coverURL, count: collection.count)
-                            .reveal(delay: Motion.stagger((index + 1) % 6, step: 0.04))
-                            .onAppear {
-                                if collection.id == model.items.last?.id {
-                                    Task { await model.loadMore() }
-                                }
-                            }
-                    }
-                }
-
-                Group {
-                    if model.isLoading, model.items.isEmpty {
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.posterGap) {
-                            ForEach(0..<9, id: \.self) { _ in
-                                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                                    .fill(Brand.placeholder)
-                                    .aspectRatio(CollectionCard.aspectRatio, contentMode: .fit)
-                                    .shimmer()
-                                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                            }
-                        }
-                        .accessibilityHidden(true)
-                    } else if model.isLoading {
-                        SpinnerRing(size: 26).padding(30)
-                    } else if let error = model.error {
-                        ErrorStateView(error: error) { await model.loadMore() }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if DesignVersion.isClassic {
+                classicGrid
+            } else {
+                grid
             }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.vertical, 24)
         }
         .navigationTitle("Подборки")
         .task {
             if model.items.isEmpty { await model.loadMore() }
         }
+    }
+
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.posterGap) {
+                CollectionCard(listing: .announcements, coverURL: nil, count: nil, icon: "megaphone.fill")
+                    .reveal()
+                ForEach(Array(model.items.enumerated()), id: \.element.id) { index, collection in
+                    CollectionCard(listing: collection.listing, coverURL: collection.coverURL, count: collection.count)
+                        .reveal(delay: Motion.stagger((index + 1) % 6, step: 0.04))
+                        .onAppear {
+                            if collection.id == model.items.last?.id {
+                                Task { await model.loadMore() }
+                            }
+                        }
+                }
+            }
+
+            Group {
+                if model.isLoading, model.items.isEmpty {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.posterGap) {
+                        ForEach(0..<9, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                                .fill(Brand.placeholder)
+                                .aspectRatio(CollectionCard.aspectRatio, contentMode: .fit)
+                                .shimmer()
+                                .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                } else if model.isLoading {
+                    SpinnerRing(size: 26).padding(30)
+                } else if let error = model.error {
+                    ErrorStateView(error: error) { await model.loadMore() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Metrics.margin)
+        .padding(.vertical, 24)
+    }
+
+    // MARK: Версия 1
+
+    private let classicColumns = [GridItem(.adaptive(minimum: 250, maximum: 250), spacing: 24, alignment: .top)]
+
+    private var classicGrid: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            LazyVGrid(columns: classicColumns, alignment: .leading, spacing: 28) {
+                ClassicCollectionCard(listing: .announcements, coverURL: nil, count: nil, icon: "megaphone")
+                ForEach(model.items) { collection in
+                    ClassicCollectionCard(listing: collection.listing, coverURL: collection.coverURL, count: collection.count)
+                        .onAppear {
+                            if collection.id == model.items.last?.id {
+                                Task { await model.loadMore() }
+                            }
+                        }
+                }
+            }
+
+            Group {
+                if model.isLoading {
+                    ProgressView().padding(30)
+                } else if let error = model.error {
+                    ErrorStateView(error: error) { await model.loadMore() }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(28)
     }
 }
 
@@ -115,5 +153,54 @@ private struct CollectionCard: View {
             }
             LinearGradient(colors: [.black.opacity(0), .black.opacity(0.82)], startPoint: .center, endPoint: .bottom)
         }
+    }
+}
+
+// MARK: - Версия 1
+
+/// The first design's collection: a small cover with its name under it.
+private struct ClassicCollectionCard: View {
+    let listing: Listing
+    let coverURL: URL?
+    let count: Int?
+    /// Drawn instead of a cover, for entries the site shows without one.
+    var icon: String? = nil
+
+    var body: some View {
+        NavigationLink(value: listing) {
+            VStack(alignment: .leading, spacing: 8) {
+                Group {
+                    if let icon {
+                        ZStack {
+                            Brand.placeholder
+                            Image(systemName: icon).font(.system(size: 44)).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        PosterImage(url: coverURL)
+                    }
+                }
+                .frame(width: 250, height: 144)
+                .overlay(alignment: .bottomTrailing) {
+                    if let count {
+                        Text("\(count)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .foregroundStyle(.white)
+                            .background(.black.opacity(0.75), in: Capsule())
+                            .padding(7)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .hoverLift()
+
+                Text(listing.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(2)
+                    .frame(width: 250, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

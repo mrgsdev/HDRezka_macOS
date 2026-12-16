@@ -15,7 +15,11 @@ struct BookmarksView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if !model.folders.isEmpty {
-                    folderBar
+                    if DesignVersion.isClassic {
+                        classicFolderBar
+                    } else {
+                        folderBar
+                    }
                 }
                 MediaGrid(items: model.loader.items, onReachEnd: { await model.loader.loadMore() }, actions: actions(for:))
                     // Another folder's posters come in afresh.
@@ -24,8 +28,7 @@ struct BookmarksView: View {
                     PagedFooter(loader: model.loader, emptyText: "В этой папке пока пусто. Добавляйте сюда фильмы и сериалы кнопкой «В закладки» в их карточке.")
                 }
             }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.vertical, 24)
+            .pagePadding()
         }
         .overlay {
             if model.folders.isEmpty {
@@ -37,12 +40,16 @@ struct BookmarksView: View {
                     VStack(spacing: 8) {
                         EmptyStateView(text: "Закладок пока нет. Создайте папку и добавляйте в неё фильмы и сериалы кнопкой «В закладки» в их карточке.",
                                        icon: "bookmark")
-                        Button {
-                            startEditing(.create)
-                        } label: {
-                            Label("Создать папку", systemImage: "folder.badge.plus")
+                        if DesignVersion.isClassic {
+                            Button("Создать папку") { startEditing(.create) }
+                        } else {
+                            Button {
+                                startEditing(.create)
+                            } label: {
+                                Label("Создать папку", systemImage: "folder.badge.plus")
+                            }
+                            .buttonStyle(PrimaryButtonStyle())
                         }
-                        .buttonStyle(PrimaryButtonStyle())
                     }
                 }
             }
@@ -154,6 +161,32 @@ struct BookmarksView: View {
             }
         }
         .animation(Motion.hover, value: model.selectedFolderId)
+    }
+
+    /// The first design's folders: capsules in a row.
+    private var classicFolderBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(model.folders) { folder in
+                    let isSelected = folder.id == model.selectedFolderId
+                    Button {
+                        model.selectedFolderId = folder.id
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(folder.name)
+                            if let count = folder.count {
+                                Text("\(count)").foregroundStyle(isSelected ? Color.white.opacity(0.85) : .secondary)
+                            }
+                        }
+                        .foregroundStyle(isSelected ? Color.white : .primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(isSelected ? Color.accentColor : Brand.panel, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     /// Right-click menu on a poster: remove it from the folder or move it to another one.

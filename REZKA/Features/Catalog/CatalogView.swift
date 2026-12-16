@@ -46,8 +46,7 @@ struct CatalogView: View {
                 MediaGrid(items: loader.items) { await loader.loadMore() }
                 PagedFooter(loader: loader, emptyText: "Здесь пока ничего нет. Попробуйте другую сортировку")
             }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.vertical, 24)
+            .pagePadding()
         }
         .navigationTitle(genre?.title ?? section.title)
         .navigationSubtitle(genre == nil ? sort.title : "\(section.title) · \(sort.title)")
@@ -174,8 +173,7 @@ struct ListingView: View {
                 MediaGrid(items: loader.items) { await loader.loadMore() }
                 PagedFooter(loader: loader, emptyText: listing.isSortable ? "Здесь пока ничего нет. Попробуйте другую сортировку" : "Здесь пока ничего нет")
             }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.vertical, 24)
+            .pagePadding()
         }
         .navigationTitle(listing.title)
         .toolbar {

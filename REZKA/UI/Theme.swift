@@ -3,8 +3,11 @@ import SwiftUI
 
 /// The REZKA look: posters on a deep ink canvas in the dark theme and on soft paper in the light one,
 /// one rose accent taken from the pink wordmark, and quiet glass for everything that is not a poster.
-/// Every color here follows the window's appearance.
+/// In the first design (`DesignVersion.classic`) the canvas is the Apple TV app's navy, or its cool
+/// light gray, and the accent is teal. Every color here follows the window's appearance.
 enum Brand {
+    private static let isClassic = DesignVersion.isClassic
+
     static let navy = Color(red: 2 / 255, green: 18 / 255, blue: 25 / 255)
     static let pink = Color(red: 1, green: 221 / 255, blue: 221 / 255)
 
@@ -12,10 +15,11 @@ enum Brand {
 
     /// The wordmark's pink, deepened until white text reads on it; the asset catalog's AccentColor
     /// carries the same two values for system controls.
-    static let rose = adaptive(light: rgb(224, 53, 90), dark: rgb(242, 69, 106))
+    /// In the first design, its teal accent, which the asset catalog's AccentColorClassic holds.
+    static let rose = isClassic ? Color.accentColor : adaptive(light: rgb(224, 53, 90), dark: rgb(242, 69, 106))
     /// The play button's fill: the rose warming toward coral at the top, as if lit from above.
     static let roseGradient = LinearGradient(
-        colors: [adaptive(light: rgb(240, 84, 102), dark: rgb(255, 102, 118)), rose],
+        colors: [isClassic ? rose : adaptive(light: rgb(240, 84, 102), dark: rgb(255, 102, 118)), rose],
         startPoint: .top,
         endPoint: .bottom
     )
@@ -23,32 +27,40 @@ enum Brand {
     // MARK: Surfaces
 
     /// Chips, table rows and small fills: a tint of the canvas, never a color of its own.
-    static let panel = adaptive(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.07))
+    static let panel = isClassic
+        ? adaptive(light: NSColor(white: 0, alpha: 0.05), dark: NSColor(white: 1, alpha: 0.06))
+        : adaptive(light: NSColor(white: 0, alpha: 0.045), dark: NSColor(white: 1, alpha: 0.07))
     /// Cards and grouped sections: white paper in the light theme, a lifted layer of glass in the dark.
-    static let surface = adaptive(light: NSColor(white: 1, alpha: 0.92), dark: NSColor(white: 1, alpha: 0.055))
+    static let surface = isClassic ? panel : adaptive(light: NSColor(white: 1, alpha: 0.92), dark: NSColor(white: 1, alpha: 0.055))
     /// A row or chip under the mouse pointer.
-    static let hover = adaptive(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.1))
+    static let hover = isClassic
+        ? adaptive(light: NSColor(white: 0, alpha: 0.04), dark: NSColor(white: 1, alpha: 0.06))
+        : adaptive(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.1))
     /// Hairlines round posters, cards and chips.
-    static let stroke = adaptive(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.09))
+    static let stroke = isClassic
+        ? adaptive(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.08))
+        : adaptive(light: NSColor(white: 0, alpha: 0.07), dark: NSColor(white: 1, alpha: 0.09))
     /// Ratings and stars: the system yellow on dark, a deeper gold that stays readable on light.
     static let gold = adaptive(light: rgb(196, 134, 0), dark: .systemYellow)
 
     // MARK: Canvas
 
     /// The window's plain background, under a details page's blurred poster.
-    static let canvas = adaptive(light: rgb(239, 242, 246), dark: rgb(8, 11, 16))
+    static let canvas = isClassic
+        ? adaptive(light: rgb(236, 241, 244), dark: rgb(2, 18, 25))
+        : adaptive(light: rgb(239, 242, 246), dark: rgb(8, 11, 16))
 
     /// Behind every page: a little lighter at the top, like a screen in a dark hall.
     static let background = LinearGradient(
-        colors: [adaptive(light: rgb(249, 250, 252), dark: rgb(19, 26, 36)), canvas],
+        colors: [isClassic ? adaptive(light: rgb(245, 248, 250), dark: rgb(10, 32, 42)) : adaptive(light: rgb(249, 250, 252), dark: rgb(19, 26, 36)), canvas],
         startPoint: .top,
         endPoint: .bottom
     )
 
     /// Where a poster or a cover is still loading or missing.
     static let placeholder = LinearGradient(
-        colors: [adaptive(light: NSColor(white: 0.9, alpha: 1), dark: NSColor(white: 0.16, alpha: 1)),
-                 adaptive(light: NSColor(white: 0.84, alpha: 1), dark: NSColor(white: 0.1, alpha: 1))],
+        colors: [adaptive(light: NSColor(white: 0.9, alpha: 1), dark: NSColor(white: isClassic ? 0.2 : 0.16, alpha: 1)),
+                 adaptive(light: NSColor(white: isClassic ? 0.82 : 0.84, alpha: 1), dark: NSColor(white: isClassic ? 0.11 : 0.1, alpha: 1))],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )

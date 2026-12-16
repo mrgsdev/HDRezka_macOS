@@ -5,7 +5,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing - 16) {
+            LazyVStack(alignment: .leading, spacing: DesignVersion.isClassic ? 30 : Metrics.sectionSpacing - 16) {
                 ForEach(model.shelves) { shelf in
                     if shelf.isContinue {
                         MediaRow(title: shelf.title, items: shelf.items) { item in
@@ -22,12 +22,14 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, DesignVersion.isClassic ? 24 : 12)
         }
         .overlay {
             if model.shelves.isEmpty {
                 if let error = model.error {
                     ErrorStateView(error: error) { await model.load() }
+                } else if DesignVersion.isClassic {
+                    ProgressView()
                 } else {
                     // The page's own shape while it loads, so the shelves arrive where they were promised.
                     SkeletonShelves()
@@ -36,7 +38,7 @@ struct HomeView: View {
                 KidModeEmptyView()
             }
         }
-        .animation(Motion.fade, value: model.shelves.isEmpty)
+        .animation(DesignVersion.isClassic ? nil : Motion.fade, value: model.shelves.isEmpty)
         .navigationTitle("Главная")
         .toolbar {
             ToolbarItem {
@@ -84,10 +86,11 @@ private struct NewestTitle: View {
                     Task { await model.showNewest(.all) }
                 } label: {
                     Text("(\(NewestSection.all.word))")
+                        .underline(DesignVersion.isClassic, pattern: .dot)
                         .foregroundStyle(Brand.rose)
                 }
                 .buttonStyle(.plain)
-                .font(.title3.weight(.medium))
+                .font(DesignVersion.isClassic ? .title3 : .title3.weight(.medium))
                 .padding(.leading, 10)
                 .transition(.opacity)
             }
@@ -123,9 +126,16 @@ private struct NewestWord: View {
 
     var body: some View {
         Button(action: action) {
-            Text(word)
-                .foregroundStyle(Brand.rose)
-                .underline(isHovered, color: Brand.rose.opacity(0.6))
+            if DesignVersion.isClassic {
+                // The first design's dotted link, as on the site.
+                Text(word)
+                    .underline(pattern: .dot)
+                    .foregroundStyle(Color.accentColor)
+            } else {
+                Text(word)
+                    .foregroundStyle(Brand.rose)
+                    .underline(isHovered, color: Brand.rose.opacity(0.6))
+            }
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

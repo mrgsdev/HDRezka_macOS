@@ -250,12 +250,32 @@ private struct Surface: ViewModifier {
     let cornerRadius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content
-            .background(Brand.surface, in: shape)
-            .overlay(shape.strokeBorder(Brand.stroke))
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.06), radius: 10, y: 3)
+        if DesignVersion.isClassic {
+            // The first design's flat panel: 14 points round where a panel now has 16.
+            content.background(Brand.panel, in: RoundedRectangle(cornerRadius: cornerRadius == Radius.panel ? 14 : cornerRadius))
+        } else {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            content
+                .background(Brand.surface, in: shape)
+                .overlay(shape.strokeBorder(Brand.stroke))
+                .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.06), radius: 10, y: 3)
+        }
+    }
+}
+
+extension View {
+    /// A page's margins round a grid or a list: the page margin at the sides, a little less above
+    /// and below; the first design had 28 all round.
+    @ViewBuilder
+    func pagePadding() -> some View {
+        if DesignVersion.isClassic {
+            padding(28)
+        } else {
+            padding(.horizontal, Metrics.margin)
+                .padding(.vertical, 24)
+        }
     }
 }
 

@@ -197,7 +197,7 @@ struct OnboardingView: View {
         .background {
             ZStack {
                 Brand.background
-                RadialGradient(colors: [Brand.rose.opacity(0.26), .clear], center: UnitPoint(x: 0.22, y: 0.4), startRadius: 0, endRadius: 420)
+                RadialGradient(colors: [Brand.rose.opacity(DesignVersion.isClassic ? 0.28 : 0.26), .clear], center: UnitPoint(x: 0.22, y: 0.4), startRadius: 0, endRadius: 420)
             }
         }
         .onAppear {
@@ -287,20 +287,35 @@ struct OnboardingView: View {
                     .font(.callout)
                 }
             }
-            HStack(spacing: 18) {
-                Link(destination: URL(string: "https://rezka.ag/rules/")!) {
-                    Label("Правила сайта HDrezka", systemImage: "doc.text")
+            if DesignVersion.isClassic {
+                HStack(spacing: 18) {
+                    Link(destination: URL(string: "https://rezka.ag/rules/")!) {
+                        Label("Правила сайта HDrezka", systemImage: "doc.text")
+                    }
+                    Button {
+                        openWindow(id: "legal")
+                    } label: {
+                        Label("Отказ от ответственности и лицензии…", systemImage: "info.circle")
+                    }
+                    .buttonStyle(.link)
                 }
-                .buttonStyle(.plain)
-                Button {
-                    openWindow(id: "legal")
-                } label: {
-                    Label("Отказ от ответственности и лицензии…", systemImage: "info.circle")
+                .font(.callout)
+            } else {
+                HStack(spacing: 18) {
+                    Link(destination: URL(string: "https://rezka.ag/rules/")!) {
+                        Label("Правила сайта HDrezka", systemImage: "doc.text")
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        openWindow(id: "legal")
+                    } label: {
+                        Label("Отказ от ответственности и лицензии…", systemImage: "info.circle")
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(Brand.rose)
             }
-            .font(.callout.weight(.medium))
-            .foregroundStyle(Brand.rose)
         }
     }
 
@@ -328,8 +343,10 @@ struct OnboardingView: View {
             case let .symbol(name):
                 Image(systemName: name)
                     .font(.system(size: 80, weight: .semibold))
-                    .foregroundStyle(Brand.roseGradient)
-                    .shadow(color: Brand.rose.opacity(0.45), radius: 18)
+                    .foregroundStyle(DesignVersion.isClassic
+                        ? LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                        : Brand.roseGradient)
+                    .shadow(color: Brand.rose.opacity(DesignVersion.isClassic ? 0.4 : 0.45), radius: 18)
             case let .medal(id):
                 if let medal = Achievement.all.first(where: { $0.id == id })?.medal {
                     MedalView(medal: medal, size: 170)
@@ -367,17 +384,30 @@ struct OnboardingView: View {
             }
             .animation(Motion.hover, value: index)
             Spacer()
-            if index > 0 {
-                Button("Назад") { go(to: index - 1) }
-                    .buttonStyle(GlassButtonStyle())
-                    .transition(.opacity)
+            if DesignVersion.isClassic {
+                if index > 0 {
+                    Button("Назад") { go(to: index - 1) }
+                        .controlSize(.large)
+                }
+                Button(isLast ? "Начать" : "Далее") {
+                    if isLast { finish() } else { go(to: index + 1) }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+            } else {
+                if index > 0 {
+                    Button("Назад") { go(to: index - 1) }
+                        .buttonStyle(GlassButtonStyle())
+                        .transition(.opacity)
+                }
+                Button(isLast ? "Начать" : "Далее") {
+                    if isLast { finish() } else { go(to: index + 1) }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .frame(minWidth: 110)
+                .keyboardShortcut(.defaultAction)
             }
-            Button(isLast ? "Начать" : "Далее") {
-                if isLast { finish() } else { go(to: index + 1) }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .frame(minWidth: 110)
-            .keyboardShortcut(.defaultAction)
         }
     }
 

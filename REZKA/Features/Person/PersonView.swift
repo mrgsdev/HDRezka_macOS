@@ -21,11 +21,21 @@ struct PersonView: View {
             case let .failed(error):
                 ErrorStateView(error: error) { await load() }
             case let .loaded(details):
-                content(details)
+                if DesignVersion.isClassic {
+                    classicContent(details)
+                } else {
+                    content(details)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { backdrop }
+        .background {
+            if DesignVersion.isClassic {
+                Brand.background
+            } else {
+                backdrop
+            }
+        }
         .navigationTitle(person.name)
         .animation(Motion.fade, value: isLoaded)
         .task {
@@ -126,6 +136,67 @@ struct PersonView: View {
                 }
             }
             .padding(.vertical, 32)
+        }
+    }
+
+    // MARK: Версия 1
+
+    /// The first design's page: the photo and the info table on the plain background.
+    private func classicContent(_ details: PersonDetails) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                HStack(alignment: .top, spacing: 30) {
+                    PosterImage(url: details.photoURL ?? person.photoURL)
+                        .frame(width: 200, height: 300)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .shadow(color: .black.opacity(0.4), radius: 20, y: 8)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(details.name)
+                            .font(.largeTitle.bold())
+                            .textSelection(.enabled)
+                        if let original = details.originalName {
+                            Text(original)
+                                .font(.title3)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
+                            ForEach(details.info, id: \.self) { row in
+                                GridRow {
+                                    Text(row.title)
+                                        .font(.callout.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                    Text(row.value)
+                                        .textSelection(.enabled)
+                                }
+                            }
+                        }
+                        .padding(.top, 8)
+                    }
+                    .frame(maxWidth: 820, alignment: .leading)
+                }
+                .padding(.horizontal, 28)
+
+                if details.careers.isEmpty {
+                    Text("На сайте пока нет фильмов и сериалов с этим человеком.")
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 28)
+                }
+                ForEach(details.careers) { career in
+                    MediaRow(items: career.items) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(career.title)
+                            if let stats = career.stats {
+                                Text(stats)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 28)
         }
     }
 }

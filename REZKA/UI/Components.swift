@@ -96,7 +96,7 @@ struct PosterImage: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .transition(DesignVersion.isClassic ? .opacity : .opacity.combined(with: .scale(scale: 1.04)))
             } else {
                 ZStack {
                     Brand.placeholder
@@ -106,7 +106,7 @@ struct PosterImage: View {
                             .foregroundStyle(.tertiary)
                     }
                 }
-                .shimmer(isActive: !failed)
+                .shimmer(isActive: !failed && !DesignVersion.isClassic)
             }
         }
         .clipped()
@@ -129,7 +129,7 @@ struct PosterImage: View {
                 return
             }
             PosterCache.store(decoded, for: url)
-            withAnimation(.easeOut(duration: 0.45)) { image = decoded }
+            withAnimation(.easeOut(duration: DesignVersion.isClassic ? 0.2 : 0.45)) { image = decoded }
         } catch {
             if !error.isCancellation { failed = true }
         }
@@ -158,10 +158,19 @@ struct HoverLift: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if DesignVersion.isClassic {
+            content.modifier(ClassicHoverLift())
+        } else {
+            lift(content)
+        }
+    }
+
+    private func lift(_ content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let isDark = colorScheme == .dark
-        content
+        return content
             .overlay {
                 LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0)], startPoint: .top, endPoint: .center)
                     .clipShape(shape)
@@ -212,9 +221,19 @@ struct Reveal: ViewModifier {
     @State private var isShown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        // The first design brought things in at once.
+        if DesignVersion.isClassic {
+            content
+        } else {
+            revealing(content)
+        }
+    }
+
+    private func revealing(_ content: Content) -> some View {
         let offset = isShown || reduceMotion ? 0 : distance
-        content
+        return content
             .opacity(isShown ? 1 : 0)
             .offset(x: edge == .trailing ? offset : edge == .leading ? -offset : 0,
                     y: edge == .bottom ? offset : edge == .top ? -offset : 0)
@@ -257,7 +276,16 @@ struct PosterCard: View {
     /// Shown on right-click; no menu when empty.
     var actions: [CardAction] = []
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ClassicPosterCard(item: item, width: width ?? 170, actions: actions)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         NavigationLink(value: item) {
             VStack(alignment: .leading, spacing: 10) {
                 Color.clear
@@ -344,8 +372,11 @@ struct MediaRow<Title: View>: View {
     }
 
     /// Kid mode may hide every card: then the shelf, title and all, is left out.
+    @ViewBuilder
     var body: some View {
-        if !items.isEmpty {
+        if DesignVersion.isClassic {
+            ClassicMediaRow(items: allItems, actions: actions) { title }
+        } else if !items.isEmpty {
             shelf
         }
     }
@@ -470,7 +501,16 @@ struct MediaGrid: View {
     /// As many columns as fit, stretched to the window's width so no gap is left on the right.
     static let columns = [GridItem(.adaptive(minimum: Metrics.posterWidth, maximum: Metrics.posterWidth * 1.3), spacing: Metrics.posterGap, alignment: .top)]
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ClassicMediaGrid(items: items, onReachEnd: onReachEnd, actions: actions)
+        } else {
+            grid
+        }
+    }
+
+    private var grid: some View {
         Group {
             if !items.isEmpty, visible.isEmpty, extraPages >= Self.maxExtraPages || ParentalControl.shared.limit == nil {
                 KidModeEmptyView()
@@ -522,7 +562,16 @@ struct ErrorStateView: View {
     let error: Error
     let retry: () async -> Void
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ClassicErrorStateView(error: error, retry: retry)
+        } else {
+            state
+        }
+    }
+
+    private var state: some View {
         VStack(spacing: 18) {
             StateIcon(systemName: "exclamationmark.triangle.fill", tint: Brand.gold)
             Text(error.localizedDescription)
@@ -545,7 +594,16 @@ struct EmptyStateView: View {
     let text: LocalizedStringKey
     var icon = "tray"
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ClassicEmptyStateView(text: text, icon: icon)
+        } else {
+            state
+        }
+    }
+
+    private var state: some View {
         VStack(spacing: 18) {
             StateIcon(systemName: icon)
             Text(text)
@@ -561,7 +619,16 @@ struct EmptyStateView: View {
 
 /// Where kid mode has hidden every title: says so, and where the age is changed.
 struct KidModeEmptyView: View {
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ClassicKidModeEmptyView()
+        } else {
+            state
+        }
+    }
+
+    private var state: some View {
         VStack(spacing: 14) {
             StateIcon(systemName: "lock.shield")
                 .padding(.bottom, 4)
@@ -584,7 +651,16 @@ struct PagedFooter: View {
     let loader: PagedLoader
     var emptyText: LocalizedStringKey = "Ничего не найдено"
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            ClassicPagedFooter(loader: loader, emptyText: emptyText)
+        } else {
+            footer
+        }
+    }
+
+    private var footer: some View {
         Group {
             if loader.isLoading, loader.items.isEmpty {
                 SkeletonGrid()

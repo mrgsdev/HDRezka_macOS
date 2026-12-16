@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct RezkaApp: App {
     init() {
+        DesignVersion.applyAccent()
         URLCache.shared = URLCache(memoryCapacity: 80 * 1024 * 1024, diskCapacity: 400 * 1024 * 1024)
         AppearancePreference.current.apply()
     }

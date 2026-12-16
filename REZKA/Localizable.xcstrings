@@ -3651,6 +3651,16 @@
         }
       }
     },
+    "Отзывы (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews (%lld)"
+          }
+        }
+      }
+    },
     "Отказ от ответственности": {
       "localizations": {
         "en": {

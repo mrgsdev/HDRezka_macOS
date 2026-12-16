@@ -1,0 +1,320 @@
+import AppKit
+import SwiftUI
+
+// The first design's posters, shelves, grids and states, as they were before «Кинозал». The shared
+// types in Components.swift hand over to these when `DesignVersion.isClassic`. They stay as they
+// were on purpose: this is what «Версия 1» in Settings brings back.
+
+/// Lifts and outlines a card under the mouse pointer, the Mac counterpart of tvOS focus.
+struct ClassicHoverLift: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isHovered ? 1.035 : 1)
+            .shadow(color: .black.opacity(isHovered ? 0.55 : 0.25), radius: isHovered ? 16 : 6, y: isHovered ? 8 : 3)
+            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+struct ClassicPosterCard: View {
+    let item: MediaItem
+    var width: CGFloat = 170
+    /// Shown on right-click; no menu when empty.
+    var actions: [CardAction] = []
+
+    var body: some View {
+        NavigationLink(value: item) {
+            VStack(alignment: .leading, spacing: 8) {
+                PosterImage(url: item.posterURL)
+                    .frame(width: width, height: width * 1.5)
+                    .overlay(alignment: .topTrailing) { KindBadge(item: item) }
+                    .overlay(alignment: .bottomLeading) {
+                        if let badge = item.badge {
+                            Text(badge)
+                                .font(.system(size: 11, weight: .semibold))
+                                .lineLimit(1)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                // On the poster itself, so white in both themes.
+                                .foregroundStyle(.white)
+                                .background(.black.opacity(0.75), in: Capsule())
+                                .padding(7)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Brand.stroke))
+                    .hoverLift()
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(2)
+                    if !item.subtitle.isEmpty {
+                        Text(item.subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .frame(width: width, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(item.title)
+        .cardActions(actions)
+    }
+}
+
+/// A titled shelf of posters that scrolls sideways. The title is plain text, or any view, like the home's
+/// "Новые …" with its section links.
+///
+/// A mouse wheel scrolls the page, not the shelf: taking it over here would leave the page no place to
+/// scroll from, shelves cover most of it. So, as in the site's slider, arrows on the edges turn the shelf
+/// a screen at a time, shown while the pointer is over it; ⇧ with the wheel turns it a poster at a time,
+/// and a trackpad scrolls it sideways as usual.
+struct ClassicMediaRow<Title: View>: View {
+    private let allItems: [MediaItem]
+    /// Without what kid mode hides.
+    private var items: [MediaItem] { allItems.filter(ParentalControl.shared.allows) }
+    let actions: (MediaItem) -> [CardAction]
+    let title: Title
+
+    /// The first poster in view; follows trackpad scrolling too.
+    @State private var position: MediaItem.ID?
+    @State private var isHovered = false
+    @State private var width: CGFloat = 0
+    @State private var wheelMonitor: Any?
+    /// Wheel travel not yet turned into a whole poster.
+    @State private var wheelTravel: CGFloat = 0
+
+    // Computed: a generic type can't store statics.
+    private static var cardWidth: CGFloat { 170 }
+    private static var spacing: CGFloat { 20 }
+    private static var margin: CGFloat { 28 }
+
+    init(items: [MediaItem], actions: @escaping (MediaItem) -> [CardAction] = { _ in [] }, @ViewBuilder title: () -> Title) {
+        self.allItems = items
+        self.actions = actions
+        self.title = title()
+    }
+
+    /// Kid mode may hide every card: then the shelf, title and all, is left out.
+    var body: some View {
+        if !items.isEmpty {
+            shelf
+        }
+    }
+
+    private var shelf: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            title
+                .font(.title2.bold())
+                .padding(.horizontal, Self.margin)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: Self.spacing) {
+                    ForEach(items) { item in
+                        ClassicPosterCard(item: item, width: Self.cardWidth, actions: actions(item))
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.vertical, 10)
+            }
+            .contentMargins(.horizontal, Self.margin, for: .scrollContent)
+            .scrollPosition(id: $position, anchor: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .overlay(alignment: .topLeading) {
+                if isHovered, firstIndex > 0 { arrow(back: true) }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isHovered, firstIndex + pageSize < items.count { arrow(back: false) }
+            }
+            .onHover { inside in
+                isHovered = inside
+                if inside { watchShiftWheel() } else { stopWatchingShiftWheel() }
+            }
+            .onDisappear { stopWatchingShiftWheel() }
+            .animation(.easeOut(duration: 0.15), value: isHovered)
+        }
+    }
+
+    /// How many posters fit in the visible width.
+    private var pageSize: Int {
+        max(1, Int((width - 2 * Self.margin + Self.spacing) / (Self.cardWidth + Self.spacing)))
+    }
+
+    private var firstIndex: Int {
+        position.flatMap { id in items.firstIndex { $0.id == id } } ?? 0
+    }
+
+    /// Moves the shelf by whole posters; the last page is a full one, not a lone poster at the edge.
+    private func move(by posters: Int) {
+        let target = min(max(firstIndex + posters, 0), max(items.count - pageSize, 0))
+        guard items.indices.contains(target) else { return }
+        withAnimation(.easeInOut(duration: 0.3)) { position = items[target].id }
+    }
+
+    /// While the pointer is over the shelf, ⇧ with the wheel turns it instead of the page. A wheel the
+    /// system already turned sideways, or a trackpad, has a horizontal delta and is left to the scroll view.
+    private func watchShiftWheel() {
+        guard wheelMonitor == nil else { return }
+        wheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            guard event.modifierFlags.contains(.shift), event.scrollingDeltaX == 0, event.scrollingDeltaY != 0 else { return event }
+            // A notched wheel counts lines, one per click; a smooth one counts points.
+            let perPoster: CGFloat = event.hasPreciseScrollingDeltas ? 80 : 1
+            wheelTravel += event.scrollingDeltaY
+            let posters = Int(wheelTravel / perPoster)
+            if posters != 0 {
+                wheelTravel -= CGFloat(posters) * perPoster
+                // Down, or toward the user, moves on.
+                move(by: -posters)
+            }
+            return nil
+        }
+    }
+
+    private func stopWatchingShiftWheel() {
+        if let wheelMonitor { NSEvent.removeMonitor(wheelMonitor) }
+        wheelMonitor = nil
+        wheelTravel = 0
+    }
+
+    private func arrow(back: Bool) -> some View {
+        Button {
+            move(by: back ? -pageSize : pageSize)
+        } label: {
+            Image(systemName: back ? "chevron.left" : "chevron.right")
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 36, height: 72)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .help(back ? "Назад" : "Дальше")
+        .accessibilityLabel(back ? "Назад" : "Дальше")
+        // Level with the middle of the posters.
+        .padding(.top, 10 + (Self.cardWidth * 1.5 - 72) / 2)
+        .padding(.horizontal, 6)
+        .transition(.opacity)
+    }
+}
+
+/// A grid of posters that asks for more when its last item appears.
+struct ClassicMediaGrid: View {
+    let items: [MediaItem]
+    var onReachEnd: () async -> Void = {}
+    var actions: (MediaItem) -> [CardAction] = { _ in [] }
+
+    /// Without what kid mode hides.
+    private var visible: [MediaItem] { items.filter(ParentalControl.shared.allows) }
+
+    /// Pages loaded on its own while kid mode hid nearly everything.
+    @State private var extraPages = 0
+    private static let maxExtraPages = 6
+
+    private let columns = [GridItem(.adaptive(minimum: 170, maximum: 170), spacing: 24, alignment: .top)]
+
+    var body: some View {
+        Group {
+            if !items.isEmpty, visible.isEmpty, extraPages >= Self.maxExtraPages || ParentalControl.shared.limit == nil {
+                ClassicKidModeEmptyView()
+            } else {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
+                    ForEach(visible) { item in
+                        ClassicPosterCard(item: item, actions: actions(item))
+                            .onAppear {
+                                if item.id == visible.last?.id {
+                                    Task { await onReachEnd() }
+                                }
+                            }
+                    }
+                }
+            }
+        }
+        // With only a few cards let through, nothing would scroll to the end to load more: look a few
+        // pages further before saying there is nothing for this age.
+        .task(id: items.count) {
+            guard ParentalControl.shared.isOn, !items.isEmpty, visible.count < 12, extraPages < Self.maxExtraPages else { return }
+            extraPages += 1
+            await onReachEnd()
+            // The list ended: nothing more to wait for.
+            if !items.isEmpty, visible.isEmpty { extraPages = Self.maxExtraPages }
+        }
+    }
+}
+
+// MARK: States
+
+struct ClassicErrorStateView: View {
+    let error: Error
+    let retry: () async -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 40))
+                .foregroundStyle(Brand.gold)
+            Text(error.localizedDescription)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+            Button("Повторить") { Task { await retry() } }
+        }
+        .padding(40)
+    }
+}
+
+struct ClassicEmptyStateView: View {
+    let text: LocalizedStringKey
+    var icon = "tray"
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 40)).foregroundStyle(.secondary)
+            Text(text)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+        }
+        .padding(40)
+    }
+}
+
+/// Where kid mode has hidden every title: says so, and where the age is changed.
+struct ClassicKidModeEmptyView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 40))
+                .foregroundStyle(.secondary)
+            Text("Для выбранного возраста здесь ничего нет")
+                .font(.headline)
+            Text("Детский режим скрывает фильмы и сериалы старше \(ParentalControl.shared.limit?.title ?? ""). Возраст меняется в Настройках.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 460)
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Footer for paged grids: spinner, error with retry, or empty state.
+struct ClassicPagedFooter: View {
+    let loader: PagedLoader
+    var emptyText: LocalizedStringKey = "Ничего не найдено"
+
+    var body: some View {
+        Group {
+            if loader.isLoading {
+                ProgressView().padding(30)
+            } else if let error = loader.error {
+                ClassicErrorStateView(error: error) { await loader.loadMore() }
+            } else if loader.items.isEmpty, !loader.hasMore {
+                ClassicEmptyStateView(text: emptyText)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}

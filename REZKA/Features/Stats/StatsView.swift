@@ -39,7 +39,7 @@ struct StatsView: View {
         let summary = summary()
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                header
+                if DesignVersion.isClassic { classicHeader } else { header }
                 if span != .all {
                     goal
                 }
@@ -237,7 +237,16 @@ struct StatsView: View {
         }
     }
 
+    @ViewBuilder
     private func tile(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        if DesignVersion.isClassic {
+            classicTile(value, title, icon)
+        } else {
+            cinemaTile(value, title, icon)
+        }
+    }
+
+    private func cinemaTile(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: icon)
@@ -260,6 +269,75 @@ struct StatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface()
         .animation(Motion.reveal, value: value)
+    }
+
+    // MARK: Версия 1
+
+    /// The first design's header: a segmented control and system buttons.
+    private var classicHeader: some View {
+        HStack(spacing: 16) {
+            Picker("Период", selection: $span) {
+                ForEach(Span.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            if span != .all {
+                HStack(spacing: 4) {
+                    Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+                        .help("Раньше")
+                        .disabled(isFirstPeriod)
+                    Text(periodTitle)
+                        .font(.title3.weight(.semibold))
+                        .frame(minWidth: 150)
+                    Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                        .help("Позже")
+                        .disabled(isCurrentPeriod)
+                }
+                .buttonStyle(.borderless)
+            }
+            Spacer()
+            NavigationLink(value: FilmPassportLink()) {
+                Label("Кинопаспорт", systemImage: "globe.europe.africa.fill")
+            }
+            Button {
+                showsAchievements = true
+            } label: {
+                Label("Достижения \(AchievementTracker.shared.earned.count)/\(Achievement.all.count)", systemImage: "medal.fill")
+                    .monospacedDigit()
+            }
+            .sheet(isPresented: $showsAchievements) { AchievementsView() }
+            Menu {
+                Button("Экспортировать итоги…", systemImage: "square.and.arrow.up") { exportRecap() }
+                Button("Импортировать итоги…", systemImage: "square.and.arrow.down") { isImporting = true }
+            } label: {
+                Label("Экспорт и импорт", systemImage: "arrow.up.arrow.down.circle")
+            }
+            .fixedSize()
+            .fileExporter(isPresented: $isExporting, document: exportFile, contentType: .json,
+                          defaultFilename: RecapArchive.fileName) { result in
+                if case let .failure(error) = result {
+                    notice = Notice(title: String(localized: "Не удалось сохранить итоги"), text: error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func classicTile(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: icon)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Brand.panel, in: RoundedRectangle(cornerRadius: 14))
     }
 
     // MARK: Chart

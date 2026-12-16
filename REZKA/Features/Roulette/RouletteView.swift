@@ -19,11 +19,15 @@ struct RouletteView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                filters
-                    .padding(.horizontal, Metrics.margin)
+                Group {
+                    if DesignVersion.isClassic { classicFilters } else { filters }
+                }
+                .padding(.horizontal, DesignVersion.isClassic ? 28 : Metrics.margin)
                 if model.isEmptyForAge, let limit = ParentalControl.shared.limit {
-                    emptyForAge(limit)
-                        .frame(height: 420)
+                    Group {
+                        if DesignVersion.isClassic { classicEmptyForAge(limit) } else { emptyForAge(limit) }
+                    }
+                    .frame(height: 420)
                 } else {
                     Group {
                         if mode == .scratch {
@@ -42,12 +46,12 @@ struct RouletteView: View {
                     }
 
                     // Right under the reel, so rolling again is never below the fold.
-                    controls
+                    if DesignVersion.isClassic { classicControls } else { controls }
                 }
 
                 if model.phase == .done, let pick = model.pick, mode == .reel || scratchedPick == pick.item.id {
                     RouletteResult(model: pick)
-                        .padding(.horizontal, Metrics.margin)
+                        .padding(.horizontal, DesignVersion.isClassic ? 28 : Metrics.margin)
                         .transition(.opacity.combined(with: .offset(y: 12)))
                 } else if let error = model.error {
                     Text(error.localizedDescription)
@@ -203,6 +207,120 @@ struct RouletteView: View {
             }
         }
     }
+
+    // MARK: Версия 1
+
+    // The first design's system controls, as they were.
+
+    /// As on Kinopoisk's random film page: what kind, which genres and countries, and which years.
+    private var classicFilters: some View {
+        FlowLayout(spacing: 12, lineSpacing: 12) {
+            Picker("Раздел", selection: $model.section) {
+                // Not shows: they are mostly concerts, which the roulette leaves out.
+                ForEach(CatalogSection.allCases.filter { $0 != .show }) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            MultiChoice(
+                empty: String(localized: "Все жанры"), many: String(localized: "Жанры"),
+                options: (menu?.genres ?? []).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending },
+                selection: $model.genres, label: \.title
+            )
+            .disabled(menu == nil)
+
+            MultiChoice(
+                empty: String(localized: "Все страны"), many: String(localized: "Страны"),
+                options: RouletteModel.countryOptions, selection: $model.countries, label: { $0 }
+            )
+
+            Picker("IMDb", selection: $model.minIMDb) {
+                Text("Любой рейтинг IMDb").tag(Double?.none)
+                ForEach(RouletteModel.imdbOptions, id: \.self) { value in
+                    Text("IMDb от \(value.formatted(.number.locale(AppLanguage.locale)))").tag(Double?.some(value))
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .help("Только с таким рейтингом IMDb или выше")
+
+            YearRangeSlider(range: $model.years, bounds: RouletteModel.allYears)
+                .frame(width: 300)
+
+            if model.hasFilters {
+                Button("Сбросить", action: model.resetFilters)
+                    .buttonStyle(.link)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .disabled(model.phase == .spinning)
+    }
+
+    /// In kid mode, where nothing in the section and filters fits the age: says so in place of the reel,
+    /// and offers what usually does.
+    private func classicEmptyForAge(_ limit: AgeLimit) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 40))
+                .foregroundStyle(.secondary)
+            Text("Для возраста \(limit.title) крутить \(model.section.title.lowercased()) нельзя")
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+            Text("Детский режим не нашёл здесь ничего подходящего. Возраст меняется в Настройках.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 12) {
+                if model.section != .cartoons {
+                    Button("Крутить мультфильмы") { model.section = .cartoons }
+                        .buttonStyle(.borderedProminent)
+                }
+                if model.hasFilters {
+                    Button("Сбросить фильтры", action: model.resetFilters)
+                }
+            }
+            .controlSize(.large)
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var classicControls: some View {
+        HStack(spacing: 18) {
+            Picker("Режим", selection: $mode) {
+                Text("Барабан").tag(Mode.reel)
+                Text("Скретч-карта").tag(Mode.scratch)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            Button {
+                Task { await model.roll(animated: mode == .reel && !withoutAnimation) }
+            } label: {
+                if mode == .scratch {
+                    Label(model.phase == .done ? "Новая карта" : "Взять карту", systemImage: "rectangle.portrait.on.rectangle.portrait.angled.fill")
+                        .frame(minWidth: 130)
+                } else {
+                    Label(model.phase == .done ? "Крутить ещё" : "Крутить", systemImage: "dice.fill")
+                        .frame(minWidth: 130)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+            // Nothing to roll from until the first list has come, unless it failed and a roll should retry.
+            .disabled(model.isBusy || (model.reel.isEmpty && model.error == nil))
+
+            if mode == .reel {
+                Toggle("Без анимации", isOn: $withoutAnimation)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
 }
 
 /// The posters in a row: the one in the middle full size and lit from behind, the others smaller
@@ -270,7 +388,7 @@ private struct RouletteReel: View {
     }
 
     private func glow(width: CGFloat) -> some View {
-        let color = model.glow ?? Brand.rose
+        let color = model.glow ?? (DesignVersion.isClassic ? Color(red: 0.85, green: 0.1, blue: 0.12) : Brand.rose)
         return Ellipse()
             .fill(RadialGradient(colors: [color.opacity(0.7), color.opacity(0)], center: .center, startRadius: 0, endRadius: width * 1.5))
             // Within the reel's height, so the scroll view's edge never cuts it off straight.
@@ -307,8 +425,8 @@ private struct ReelCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
             }
-            .clipShape(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(.white.opacity(isLit ? 0.25 : 0.1)))
+            .clipShape(RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 16 : Radius.hero, style: DesignVersion.isClassic ? .circular : .continuous))
+            .overlay(RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 16 : Radius.hero, style: DesignVersion.isClassic ? .circular : .continuous).strokeBorder(.white.opacity(isLit ? 0.25 : 0.1)))
             .shadow(color: .black.opacity(isLit ? 0.5 : 0.2), radius: isLit ? 24 : 8, y: 10)
     }
 }
@@ -318,7 +436,16 @@ private struct RouletteResult: View {
     let model: DetailsModel
     @Environment(WatchProgressStore.self) private var progress
 
+    @ViewBuilder
     var body: some View {
+        if DesignVersion.isClassic {
+            classicBody
+        } else {
+            cinemaBody
+        }
+    }
+
+    private var cinemaBody: some View {
         VStack(spacing: 10) {
             Text(model.item.title)
                 .font(.system(size: 30, weight: .bold))
@@ -385,6 +512,77 @@ private struct RouletteResult: View {
             }
         }
     }
+
+    // MARK: Версия 1
+
+    private var classicBody: some View {
+        VStack(spacing: 10) {
+            Text(model.item.title)
+                .font(.title.bold())
+                .multilineTextAlignment(.center)
+            if !model.item.subtitle.isEmpty {
+                Text(model.item.subtitle)
+                    .foregroundStyle(.secondary)
+            }
+            if let details = model.details {
+                if let ratings = details.info("Рейтинги") {
+                    Label(ratings, systemImage: "star.fill")
+                        .foregroundStyle(Brand.gold)
+                }
+                if !details.description.isEmpty {
+                    Text(details.description)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .frame(maxWidth: 680)
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+            HStack(spacing: 12) {
+                classicWatchButton
+                NavigationLink(value: model.item) {
+                    Label("Открыть карточку", systemImage: "info.circle")
+                }
+            }
+            .controlSize(.large)
+            .padding(.top, 6)
+        }
+    }
+
+    /// Same choice as the title page's main button: the next episode, or the film from where it stopped.
+    @ViewBuilder
+    private var classicWatchButton: some View {
+        if !model.isAllowed {
+            Label("Недоступно в детском режиме", systemImage: "lock.fill")
+                .foregroundStyle(.secondary)
+        } else if model.details?.restriction != nil {
+            Label("Недоступно в вашем регионе", systemImage: "globe")
+                .foregroundStyle(.secondary)
+        } else if let details = model.details, details.upcomingStatus == nil {
+            if details.isSeries {
+                if let target = model.resumeEpisode(progress: progress) {
+                    Button {
+                        model.play(episode: target.episode)
+                    } label: {
+                        Label(target.entry == nil ? "Смотреть" : "Продолжить", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else if model.isLoadingEpisodes {
+                    ProgressView().controlSize(.small)
+                }
+            } else {
+                let entry = progress.entry(postId: details.postId, seasonId: nil, episodeId: nil)
+                let resumes = entry.map { !$0.isFinished && $0.position > 30 } ?? false
+                Button {
+                    model.play(from: resumes ? nil : 0)
+                } label: {
+                    Label(resumes ? "Продолжить" : "Смотреть", systemImage: "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
 }
 
 /// A button that opens a list of checkboxes, for picking any number of genres or countries.
@@ -407,13 +605,31 @@ private struct MultiChoice<Option: Hashable>: View {
         }
     }
 
-    var body: some View {
-        Button {
-            isOpen.toggle()
-        } label: {
-            Text(summary)
+    @ViewBuilder
+    private var button: some View {
+        if DesignVersion.isClassic {
+            Button {
+                isOpen.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(summary)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            Button {
+                isOpen.toggle()
+            } label: {
+                Text(summary)
+            }
+            .buttonStyle(GlassButtonStyle(height: 32, isProminent: !selection.isEmpty, isMenu: true))
         }
-        .buttonStyle(GlassButtonStyle(height: 32, isProminent: !selection.isEmpty, isMenu: true))
+    }
+
+    var body: some View {
+        button
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
                 ScrollView {
@@ -428,9 +644,15 @@ private struct MultiChoice<Option: Hashable>: View {
                     }
                 }
                 .frame(maxHeight: 360)
-                Button("Сбросить") { selection = [] }
-                    .buttonStyle(GlassButtonStyle(height: 30))
-                    .disabled(selection.isEmpty)
+                Group {
+                    if DesignVersion.isClassic {
+                        Button("Сбросить") { selection = [] }
+                    } else {
+                        Button("Сбросить") { selection = [] }
+                            .buttonStyle(GlassButtonStyle(height: 30))
+                    }
+                }
+                .disabled(selection.isEmpty)
             }
             .padding(16)
             .frame(width: 380)

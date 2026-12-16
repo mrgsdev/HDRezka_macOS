@@ -39,17 +39,13 @@ struct LoginView: View {
                     .onSubmit { Task { await signIn() } }
                     .loginField()
 
-                Button {
-                    Task { await signIn() }
-                } label: {
-                    HStack(spacing: 10) {
-                        if isLoading {
-                            SpinnerRing(size: 16, lineWidth: 2.5, track: .white.opacity(0.25), tint: .white)
-                        }
-                        Text(isLoading ? "Входим…" : "Войти")
+                Group {
+                    if DesignVersion.isClassic {
+                        signInButton.buttonStyle(ClassicLoginButtonStyle())
+                    } else {
+                        signInButton.buttonStyle(PrimaryLoginButtonStyle())
                     }
                 }
-                .buttonStyle(PrimaryLoginButtonStyle())
                 .keyboardShortcut(.defaultAction)
                 .disabled(isLoading || email.isEmpty || password.isEmpty)
                 .padding(.top, 10)
@@ -105,6 +101,24 @@ struct LoginView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(12))
                 withAnimation(.easeInOut(duration: 1.6)) { backdrop = (backdrop + 1) % Self.backdrops.count }
+            }
+        }
+    }
+
+    private var signInButton: some View {
+        Button {
+            Task { await signIn() }
+        } label: {
+            HStack(spacing: 10) {
+                if isLoading {
+                    if DesignVersion.isClassic {
+                        // Dark on the white button.
+                        ProgressView().controlSize(.small).environment(\.colorScheme, .light)
+                    } else {
+                        SpinnerRing(size: 16, lineWidth: 2.5, track: .white.opacity(0.25), tint: .white)
+                    }
+                }
+                Text(isLoading ? "Входим…" : "Войти")
             }
         }
     }
@@ -200,6 +214,33 @@ private struct PrimaryLoginButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .brightness(configuration.isPressed ? -0.06 : 0)
             .animation(Motion.press, value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.25), value: isEnabled)
+    }
+}
+
+// MARK: - Версия 1
+
+/// The form's button: a white pill giving off a soft white glow, which it loses while it can't be pressed.
+private struct ClassicLoginButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(.black.opacity(isEnabled ? 1 : 0.55))
+            .frame(maxWidth: .infinity)
+            // The fields' height, so the form reads as one column.
+            .frame(height: 42)
+            .background {
+                Capsule()
+                    .fill(.white.opacity(isEnabled ? 1 : 0.4))
+                    .shadow(color: .white.opacity(isEnabled ? 0.45 : 0), radius: 14)
+                    .shadow(color: .white.opacity(isEnabled ? 0.2 : 0), radius: 40)
+            }
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .brightness(configuration.isPressed ? -0.06 : 0)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
             .animation(.easeOut(duration: 0.25), value: isEnabled)
     }
 }
