@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Settings → Оформление: the theme and the interface language.
+/// Settings → Оформление: the theme, the interface language and the app's design.
 struct AppearanceSettingsView: View {
     @State private var appearance = AppearancePreference.current
     @State private var language = AppLanguage.current
+    @State private var design = DesignVersion.chosen
 
     /// The language the app runs in; another choice takes a relaunch.
     private static let launchLanguage = AppLanguage.current
@@ -11,16 +12,22 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Тема") {
-                    HStack(spacing: 14) {
-                        ForEach(AppearancePreference.allCases) { option in
-                            ThemeOption(option: option, isSelected: appearance == option) {
-                                appearance = option
+                if DesignVersion.isClassic {
+                    Picker("Тема", selection: $appearance) {
+                        ForEach(AppearancePreference.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } else {
+                    LabeledContent("Тема") {
+                        HStack(spacing: 14) {
+                            ForEach(AppearancePreference.allCases) { option in
+                                ThemeOption(option: option, isSelected: appearance == option) {
+                                    appearance = option
+                                }
                             }
                         }
                     }
                 }
-                .onChange(of: appearance) { _, value in AppearancePreference.current = value }
                 Picker("Язык", selection: $language) {
                     ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
                 }
@@ -34,10 +41,100 @@ struct AppearanceSettingsView: View {
                     }
                 }
             }
+            .onChange(of: appearance) { _, value in AppearancePreference.current = value }
+
+            Section("Дизайн") {
+                HStack(spacing: 14) {
+                    ForEach(DesignVersion.allCases) { version in
+                        DesignOption(version: version, isSelected: design == version, isRunning: version == DesignVersion.running) {
+                            design = version
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: "\(design.title) · \(design.name)")
+                        .font(.headline)
+                    ForEach(design.highlights, id: \.self) { point in
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Text(verbatim: "•")
+                            Text(point)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(.easeOut(duration: 0.2), value: design)
+
+                HStack {
+                    Text(design == DesignVersion.running ? "Этот дизайн сейчас используется." : "REZKA перезапустится в выбранном дизайне.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Применить") {
+                        DesignVersion.chosen = design
+                        try? AppRelaunch.relaunch()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(design == DesignVersion.running)
+                }
+            }
         }
         .formStyle(.grouped)
-        // Room for the relaunch row too, so the window keeps its size when it shows.
-        .frame(width: 560, height: 236)
+        // Room for the language's relaunch row too, so the window keeps its size when it shows.
+        .frame(width: 560, height: DesignVersion.isClassic ? 600 : 660)
+    }
+}
+
+/// A design as a sketch of the library window in it, with its number and name under it; the chosen
+/// one ringed in the accent, the one running marked.
+private struct DesignOption: View {
+    let version: DesignVersion
+    let isSelected: Bool
+    let isRunning: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                MiniWindow(isDark: colorScheme == .dark, design: version)
+                    .frame(width: 210, height: 118)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.black.opacity(0.12)))
+                    .padding(3)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .strokeBorder(isSelected ? Color.accentColor : isHovered ? Brand.stroke : .clear, lineWidth: 2.5)
+                    }
+                HStack(spacing: 6) {
+                    Text(version.title)
+                        .fontWeight(.semibold)
+                    Text(verbatim: "·")
+                        .foregroundStyle(.tertiary)
+                    Text(version.name)
+                        .foregroundStyle(.secondary)
+                    if isRunning {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Color.accentColor)
+                            .help("Сейчас используется")
+                    }
+                }
+                .font(.callout)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isSelected)
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .accessibilityLabel(Text(verbatim: "\(version.title), \(version.name)"))
+        .accessibilityValue(isRunning ? Text("Сейчас используется") : Text(verbatim: ""))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -100,20 +197,56 @@ private struct ThemeOption: View {
     }
 }
 
-/// A sketch of the library window: a sidebar with a rose row, and a shelf of posters.
+/// A sketch of the library window in a design: a sidebar with the accent's row and a shelf of posters,
+/// drawn in fixed colors so either design shows as it is, whichever runs now. It scales with its frame.
 private struct MiniWindow: View {
     let isDark: Bool
+    var design: DesignVersion = .cinema
+
+    private var isClassic: Bool { design == .classic }
+
+    private var accent: Color {
+        isClassic
+            ? Color(red: 0.227, green: 0.573, blue: 0.651)
+            : isDark ? Color(red: 0.949, green: 0.271, blue: 0.416) : Color(red: 0.878, green: 0.208, blue: 0.353)
+    }
+
+    private var canvas: Color {
+        switch (isClassic, isDark) {
+        case (true, true): Color(red: 0.01, green: 0.07, blue: 0.1)
+        case (true, false): Color(red: 0.93, green: 0.95, blue: 0.96)
+        case (false, true): Color(red: 0.07, green: 0.09, blue: 0.13)
+        case (false, false): Color(red: 0.95, green: 0.96, blue: 0.97)
+        }
+    }
+
+    private var sidebar: Color {
+        switch (isClassic, isDark) {
+        case (true, true): Color(red: 0.08, green: 0.14, blue: 0.17)
+        case (true, false): Color(red: 0.87, green: 0.9, blue: 0.92)
+        case (false, true): Color(red: 0.13, green: 0.15, blue: 0.19)
+        case (false, false): Color(red: 0.89, green: 0.9, blue: 0.92)
+        }
+    }
 
     var body: some View {
-        let canvas = isDark ? Color(red: 0.07, green: 0.09, blue: 0.13) : Color(red: 0.95, green: 0.96, blue: 0.97)
-        let sidebar = isDark ? Color(red: 0.13, green: 0.15, blue: 0.19) : Color(red: 0.89, green: 0.9, blue: 0.92)
+        GeometryReader { proxy in
+            // Drawn for 92 points wide, then scaled to the frame.
+            let scale = proxy.size.width / 92
+            sketch
+                .frame(width: 92, height: proxy.size.height / scale)
+                .scaleEffect(scale, anchor: .topLeading)
+        }
+    }
+
+    private var sketch: some View {
         let line = isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
         let posters: [Color] = isDark
             ? [Color(red: 0.36, green: 0.3, blue: 0.5), Color(red: 0.5, green: 0.32, blue: 0.3), Color(red: 0.26, green: 0.4, blue: 0.44)]
             : [Color(red: 0.62, green: 0.7, blue: 0.86), Color(red: 0.94, green: 0.72, blue: 0.62), Color(red: 0.66, green: 0.84, blue: 0.74)]
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Capsule().fill(Brand.rose).frame(width: 18, height: 4)
+                Capsule().fill(accent).frame(width: 18, height: 4)
                 Capsule().fill(line).frame(width: 14, height: 3)
                 Capsule().fill(line).frame(width: 16, height: 3)
                 Capsule().fill(line).frame(width: 12, height: 3)
@@ -124,12 +257,27 @@ private struct MiniWindow: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .background(sidebar)
             VStack(alignment: .leading, spacing: 5) {
-                Capsule().fill(line).frame(width: 26, height: 3)
+                Capsule().fill(isClassic ? line : accent.opacity(0.85)).frame(width: 26, height: 3)
                 HStack(spacing: 4) {
                     ForEach(posters.indices, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        RoundedRectangle(cornerRadius: isClassic ? 1.5 : 2.5, style: .continuous)
                             .fill(posters[index])
                             .frame(width: 14, height: 21)
+                            .overlay(alignment: .topTrailing) {
+                                if isClassic {
+                                    // The site's tab in the corner.
+                                    UnevenRoundedRectangle(bottomLeadingRadius: 1)
+                                        .fill(accent)
+                                        .frame(width: 6, height: 2.5)
+                                } else {
+                                    // The dark chip with its dot.
+                                    Capsule()
+                                        .fill(.black.opacity(0.55))
+                                        .frame(width: 6, height: 2.5)
+                                        .padding(1)
+                                }
+                            }
+                            .shadow(color: .black.opacity(isClassic ? 0 : 0.25), radius: 1, y: 0.5)
                     }
                 }
             }

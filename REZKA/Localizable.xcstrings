@@ -553,6 +553,16 @@
         }
       }
     },
+    "REZKA перезапустится в выбранном дизайне.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "REZKA will relaunch in the chosen design."
+          }
+        }
+      }
+    },
     "[спойлер]": {
       "localizations": {
         "en": {
@@ -739,6 +749,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free"
+          }
+        }
+      }
+    },
+    "Бирюзовый акцент и тёмно-синий фон, как в приложении для Apple TV": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teal accent and dark navy background, as in the Apple TV app"
           }
         }
       }
@@ -979,6 +999,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version"
+          }
+        }
+      }
+    },
+    "Версия 1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version 1"
+          }
+        }
+      }
+    },
+    "Версия 2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version 2"
           }
         }
       }
@@ -1649,6 +1689,16 @@
         }
       }
     },
+    "Дизайн": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Design"
+          }
+        }
+      }
+    },
     "Для возраста %@ крутить %@ нельзя": {
       "localizations": {
         "en": {
@@ -2081,6 +2131,16 @@
         }
       }
     },
+    "Заготовки вместо спиннера, карточка фильма на фоне цветов постера": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placeholders instead of a spinner, and a title's page set on its poster's colors"
+          }
+        }
+      }
+    },
     "Загружаем видео…": {
       "localizations": {
         "en": {
@@ -2507,6 +2567,16 @@
         }
       }
     },
+    "Кинозал": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinema"
+          }
+        }
+      }
+    },
     "Киноман": {
       "localizations": {
         "en": {
@@ -2523,6 +2593,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Film Passport"
+          }
+        }
+      }
+    },
+    "Классика": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic"
+          }
+        }
+      }
+    },
+    "Кнопки-пилюли, чипы и панели-карточки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pill buttons, chips and card panels"
           }
         }
       }
@@ -4357,6 +4447,16 @@
         }
       }
     },
+    "Полки и сетки появляются плавно и растягиваются на всё окно": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shelves and grids come in smoothly and stretch across the window"
+          }
+        }
+      }
+    },
     "Полсотни": {
       "localizations": {
         "en": {
@@ -4555,6 +4655,26 @@
         }
       }
     },
+    "Постеры одного размера с меткой типа в углу, как на сайте": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posters of one size with the kind's tab in the corner, as on the site"
+          }
+        }
+      }
+    },
+    "Постеры приподнимаются под курсором и ловят блик": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posters lift under the pointer and catch a glint"
+          }
+        }
+      }
+    },
     "Правила сайта HDrezka": {
       "localizations": {
         "en": {
@@ -4591,6 +4711,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a PIN"
+          }
+        }
+      }
+    },
+    "Применить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply"
           }
         }
       }
@@ -4873,6 +5003,16 @@
         }
       }
     },
+    "Розовый акцент из логотипа, глубокий тёмный или «бумажный» светлый фон": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rose accent from the logo, a deep dark or paper-light background"
+          }
+        }
+      }
+    },
     "Рулетка": {
       "localizations": {
         "en": {
@@ -5089,6 +5229,16 @@
         }
       }
     },
+    "Сейчас используется": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use"
+          }
+        }
+      }
+    },
     "Сейчас смотрят": {
       "localizations": {
         "en": {
@@ -5195,6 +5345,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "System"
+          }
+        }
+      }
+    },
+    "Системные кнопки, переключатели и индикатор загрузки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System buttons, switches and loading spinner"
           }
         }
       }
@@ -6406,6 +6566,16 @@
         }
       }
     },
+    "Экраны и постеры появляются сразу, без анимаций": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screens and posters appear at once, without animation"
+          }
+        }
+      }
+    },
     "Экспорт и импорт": {
       "localizations": {
         "en": {
@@ -6482,6 +6652,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This dub isn't available to watch"
+          }
+        }
+      }
+    },
+    "Этот дизайн сейчас используется.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This design is in use."
           }
         }
       }
