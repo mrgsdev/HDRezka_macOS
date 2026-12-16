@@ -34,7 +34,7 @@ struct DubPopularityLink: View {
 
     @ViewBuilder
     private var link: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             Button("Не можешь выбрать озвучку?") { isShown.toggle() }
                 .buttonStyle(.link)
                 .controlSize(.regular)
@@ -118,7 +118,7 @@ private struct DubPopularityTable: View {
             .background(alignment: .leading) {
                 GeometryReader { proxy in
                     Group {
-                        if DesignVersion.isClassic {
+                        if DesignVersion.isClassicLayout {
                             Color.accentColor.opacity(0.35)
                         } else {
                             LinearGradient(colors: [Brand.rose.opacity(0.22), Brand.rose.opacity(0.42)], startPoint: .leading, endPoint: .trailing)
@@ -128,7 +128,7 @@ private struct DubPopularityTable: View {
                 }
             }
             .background(Brand.panel)
-            .clipShape(RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 6 : Radius.small, style: DesignVersion.isClassic ? .circular : .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: DesignVersion.isClassicLayout ? 6 : Radius.small, style: DesignVersion.isClassicLayout ? .circular : .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -280,7 +280,7 @@ struct EpisodesSection: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             classicBody
         } else {
             cinemaBody
@@ -484,7 +484,7 @@ struct ScheduleSection: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             classicBody
         } else {
             cinemaBody
@@ -615,7 +615,7 @@ struct FranchiseSection: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             classicBody
         } else {
             cinemaBody
@@ -763,7 +763,7 @@ struct CommentsSection: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             classicBody
         } else {
             cinemaBody
@@ -990,7 +990,7 @@ private struct LikeButton: View {
         .accessibilityValue("\(likes)")
         .animation(Motion.hover, value: isLiked)
         // The first design's thumb didn't bounce: its value never changes there.
-        .symbolEffect(.bounce, value: DesignVersion.isClassic ? false : isLiked)
+        .symbolEffect(.bounce, value: DesignVersion.isClassicLayout ? false : isLiked)
     }
 }
 

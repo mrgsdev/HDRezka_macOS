@@ -743,6 +743,16 @@
         }
       }
     },
+    "Без размытия, полупрозрачности и теней, которые нагружают видеокарту": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No blur, translucency or shadows, which keep the GPU busy"
+          }
+        }
+      }
+    },
     "Бесплатно": {
       "localizations": {
         "en": {
@@ -1019,6 +1029,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version 2"
+          }
+        }
+      }
+    },
+    "Версия 3": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version 3"
           }
         }
       }
@@ -1605,6 +1625,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A chart by month and a watching calendar like GitHub's contributions."
+          }
+        }
+      }
+    },
+    "Графитовый акцент и чёрный фон: в тёмной теме экран тратит меньше энергии": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphite accent and a black background: in the dark theme the display uses less power"
           }
         }
       }
@@ -3408,6 +3438,16 @@
         }
       }
     },
+    "Ничего не движется: без анимаций, переходов, бликов и крутящихся индикаторов": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing moves: no animations, transitions, glints or spinning indicators"
+          }
+        }
+      }
+    },
     "Ничего не найдено": {
       "localizations": {
         "en": {
@@ -4675,6 +4715,16 @@
         }
       }
     },
+    "Постеры уменьшаются до размера на экране: меньше памяти и работы процессора": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posters are scaled down to their size on screen: less memory and less CPU work"
+          }
+        }
+      }
+    },
     "Правила сайта HDrezka": {
       "localizations": {
         "en": {
@@ -5019,6 +5069,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Roulette"
+          }
+        }
+      }
+    },
+    "Рулетка выбирает сразу, без барабана, а вход обходится без заставки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The roulette picks at once, without the reel, and sign-in skips the intro"
           }
         }
       }
@@ -6562,6 +6622,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Country stamps, gold visas and residence permits."
+          }
+        }
+      }
+    },
+    "Эко": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eco"
           }
         }
       }

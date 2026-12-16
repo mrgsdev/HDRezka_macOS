@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 // The first design's posters, shelves, grids and states, as they were before «Кинозал». The shared
-// types in Components.swift hand over to these when `DesignVersion.isClassic`. They stay as they
-// were on purpose: this is what «Версия 1» in Settings brings back.
+// types in Components.swift hand over to these when `DesignVersion.isClassicLayout`: in «Версия 1»,
+// and in «Эко», which only takes their effects away. They stay as they were on purpose.
 
 /// Lifts and outlines a card under the mouse pointer, the Mac counterpart of tvOS focus.
 struct ClassicHoverLift: ViewModifier {
@@ -188,7 +188,9 @@ struct ClassicMediaRow<Title: View>: View {
             Image(systemName: back ? "chevron.left" : "chevron.right")
                 .font(.system(size: 20, weight: .semibold))
                 .frame(width: 36, height: 72)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                // «Эко» has no blur behind it: an opaque fill instead of the material.
+                .background(DesignVersion.isEco ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+                            in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)

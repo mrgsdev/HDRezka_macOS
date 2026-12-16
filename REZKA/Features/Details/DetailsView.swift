@@ -25,7 +25,7 @@ struct DetailsView: View {
             case let .failed(error):
                 ErrorStateView(error: error) { await model.load() }
             case let .loaded(details):
-                if DesignVersion.isClassic {
+                if DesignVersion.isClassicLayout {
                     classicContent(details)
                 } else {
                     content(details)
@@ -34,7 +34,10 @@ struct DetailsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            if DesignVersion.isClassic {
+            if DesignVersion.isEco {
+                // No blurred poster behind the page: a large blur is the costliest thing on it.
+                Brand.canvas.ignoresSafeArea()
+            } else if DesignVersion.isClassicLayout {
                 classicBackdrop
             } else {
                 backdrop
@@ -485,7 +488,7 @@ struct DetailsView: View {
 // MARK: - Версия 1
 
 /// The first design's page, as it was before «Кинозал»: a plain header with system buttons over a faint
-/// poster wash. `DesignVersion.isClassic` shows it; the alerts, tasks and menus' contents are shared.
+/// poster wash. `DesignVersion.isClassicLayout` shows it; the alerts, tasks and menus' contents are shared.
 extension DetailsView {
     private var classicBackdrop: some View {
         Brand.canvas
@@ -538,7 +541,7 @@ extension DetailsView {
             PosterImage(url: details.posterURL ?? item.posterURL)
                 .frame(width: 240, height: 360)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+                .shadowUnlessEco(color: .black.opacity(0.5), radius: 24, y: 10)
 
             VStack(alignment: .leading, spacing: 14) {
                 Text(details.title)

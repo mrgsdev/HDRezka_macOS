@@ -8,7 +8,7 @@ struct CollectionsView: View {
 
     var body: some View {
         ScrollView {
-            if DesignVersion.isClassic {
+            if DesignVersion.isClassicLayout {
                 classicGrid
             } else {
                 grid

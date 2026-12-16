@@ -37,7 +37,7 @@ struct MainView: View {
                     .padding(.vertical, 10)
             }
             .safeAreaInset(edge: .bottom) {
-                if DesignVersion.isClassic {
+                if DesignVersion.isClassicLayout {
                     SettingsLink {
                         Label("Настройки", systemImage: "gearshape")
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,11 +69,11 @@ struct MainView: View {
                 .transition(.opacity)
             }
             // The first design cut straight to the next section.
-            .animation(DesignVersion.isClassic ? nil : .easeOut(duration: 0.18), value: item)
+            .animation(DesignVersion.isClassicLayout ? nil : .easeOut(duration: 0.18), value: item)
             .background(Brand.background)
         }
-        .sheet(isPresented: $router.showsOnboarding) { OnboardingView() }
-        .sheet(isPresented: $router.showsSidebarEditor) { SidebarEditor() }
+        .sheet(isPresented: $router.showsOnboarding) { OnboardingView().ecoStill() }
+        .sheet(isPresented: $router.showsSidebarEditor) { SidebarEditor().ecoStill() }
         .onAppear {
             if !onboardingSeen { router.showsOnboarding = true }
             // Hidden in Settings while this window was closed; a title from the widget still opens on Home.

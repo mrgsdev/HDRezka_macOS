@@ -21,7 +21,7 @@ struct PersonView: View {
             case let .failed(error):
                 ErrorStateView(error: error) { await load() }
             case let .loaded(details):
-                if DesignVersion.isClassic {
+                if DesignVersion.isClassicLayout {
                     classicContent(details)
                 } else {
                     content(details)
@@ -30,7 +30,7 @@ struct PersonView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            if DesignVersion.isClassic {
+            if DesignVersion.isClassicLayout {
                 Brand.background
             } else {
                 backdrop
@@ -149,7 +149,7 @@ struct PersonView: View {
                     PosterImage(url: details.photoURL ?? person.photoURL)
                         .frame(width: 200, height: 300)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .shadow(color: .black.opacity(0.4), radius: 20, y: 8)
+                        .shadowUnlessEco(color: .black.opacity(0.4), radius: 20, y: 8)
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text(details.name)

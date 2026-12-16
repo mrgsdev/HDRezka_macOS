@@ -41,13 +41,13 @@ struct KindBadge: View {
                         }
                 }
                 // Off the poster's corner, so the chip floats over it; the first design's tab sits in it.
-                .padding(DesignVersion.isClassic ? 0 : 8)
+                .padding(DesignVersion.isClassicLayout ? 0 : 8)
         }
     }
 
     @ViewBuilder
     private func label(_ title: String) -> some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             // The site's tab in the corner, in the accent.
             HStack(spacing: 4) {
                 Text(title)
@@ -108,7 +108,7 @@ struct QuickInfoView: View {
                     .foregroundStyle(.secondary)
             } else {
                 HStack(spacing: 8) {
-                    if DesignVersion.isClassic {
+                    if DesignVersion.isClassicLayout {
                         ProgressView().controlSize(.small)
                     } else {
                         SpinnerRing(size: 16, lineWidth: 2.5)

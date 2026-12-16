@@ -96,7 +96,7 @@ struct PosterImage: View {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .transition(DesignVersion.isClassic ? .opacity : .opacity.combined(with: .scale(scale: 1.04)))
+                    .transition(DesignVersion.isClassicLayout ? .opacity : .opacity.combined(with: .scale(scale: 1.04)))
             } else {
                 ZStack {
                     Brand.placeholder
@@ -106,7 +106,7 @@ struct PosterImage: View {
                             .foregroundStyle(.tertiary)
                     }
                 }
-                .shimmer(isActive: !failed && !DesignVersion.isClassic)
+                .shimmer(isActive: !failed && !DesignVersion.isClassicLayout)
             }
         }
         .clipped()
@@ -124,12 +124,13 @@ struct PosterImage: View {
         }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
-            guard let decoded = NSImage(data: data) else {
+            let loaded = DesignVersion.isEco ? await PosterDecoder.downsampled(data) : NSImage(data: data)
+            guard let decoded = loaded else {
                 failed = true
                 return
             }
             PosterCache.store(decoded, for: url)
-            withAnimation(.easeOut(duration: DesignVersion.isClassic ? 0.2 : 0.45)) { image = decoded }
+            withAnimation(.easeOut(duration: DesignVersion.isClassicLayout ? 0.2 : 0.45)) { image = decoded }
         } catch {
             if !error.isCancellation { failed = true }
         }
@@ -160,7 +161,10 @@ struct HoverLift: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isEco {
+            // Still under the pointer: no hover to track and nothing to redraw.
+            content
+        } else if DesignVersion.isClassicLayout {
             content.modifier(ClassicHoverLift())
         } else {
             lift(content)
@@ -224,7 +228,7 @@ struct Reveal: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         // The first design brought things in at once.
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             content
         } else {
             revealing(content)
@@ -278,7 +282,7 @@ struct PosterCard: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicPosterCard(item: item, width: width ?? 170, actions: actions)
         } else {
             card
@@ -374,7 +378,7 @@ struct MediaRow<Title: View>: View {
     /// Kid mode may hide every card: then the shelf, title and all, is left out.
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicMediaRow(items: allItems, actions: actions) { title }
         } else if !items.isEmpty {
             shelf
@@ -503,7 +507,7 @@ struct MediaGrid: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicMediaGrid(items: items, onReachEnd: onReachEnd, actions: actions)
         } else {
             grid
@@ -564,7 +568,7 @@ struct ErrorStateView: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicErrorStateView(error: error, retry: retry)
         } else {
             state
@@ -596,7 +600,7 @@ struct EmptyStateView: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicEmptyStateView(text: text, icon: icon)
         } else {
             state
@@ -621,7 +625,7 @@ struct EmptyStateView: View {
 struct KidModeEmptyView: View {
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicKidModeEmptyView()
         } else {
             state
@@ -653,7 +657,7 @@ struct PagedFooter: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ClassicPagedFooter(loader: loader, emptyText: emptyText)
         } else {
             footer

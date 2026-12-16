@@ -15,7 +15,7 @@ struct BookmarksView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if !model.folders.isEmpty {
-                    if DesignVersion.isClassic {
+                    if DesignVersion.isClassicLayout {
                         classicFolderBar
                     } else {
                         folderBar
@@ -40,7 +40,7 @@ struct BookmarksView: View {
                     VStack(spacing: 8) {
                         EmptyStateView(text: "Закладок пока нет. Создайте папку и добавляйте в неё фильмы и сериалы кнопкой «В закладки» в их карточке.",
                                        icon: "bookmark")
-                        if DesignVersion.isClassic {
+                        if DesignVersion.isClassicLayout {
                             Button("Создать папку") { startEditing(.create) }
                         } else {
                             Button {

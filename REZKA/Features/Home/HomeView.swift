@@ -5,7 +5,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: DesignVersion.isClassic ? 30 : Metrics.sectionSpacing - 16) {
+            LazyVStack(alignment: .leading, spacing: DesignVersion.isClassicLayout ? 30 : Metrics.sectionSpacing - 16) {
                 ForEach(model.shelves) { shelf in
                     if shelf.isContinue {
                         MediaRow(title: shelf.title, items: shelf.items) { item in
@@ -22,13 +22,13 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.vertical, DesignVersion.isClassic ? 24 : 12)
+            .padding(.vertical, DesignVersion.isClassicLayout ? 24 : 12)
         }
         .overlay {
             if model.shelves.isEmpty {
                 if let error = model.error {
                     ErrorStateView(error: error) { await model.load() }
-                } else if DesignVersion.isClassic {
+                } else if DesignVersion.isClassicLayout {
                     ProgressView()
                 } else {
                     // The page's own shape while it loads, so the shelves arrive where they were promised.
@@ -38,7 +38,7 @@ struct HomeView: View {
                 KidModeEmptyView()
             }
         }
-        .animation(DesignVersion.isClassic ? nil : Motion.fade, value: model.shelves.isEmpty)
+        .animation(DesignVersion.isClassicLayout ? nil : Motion.fade, value: model.shelves.isEmpty)
         .navigationTitle("Главная")
         .toolbar {
             ToolbarItem {
@@ -86,11 +86,11 @@ private struct NewestTitle: View {
                     Task { await model.showNewest(.all) }
                 } label: {
                     Text("(\(NewestSection.all.word))")
-                        .underline(DesignVersion.isClassic, pattern: .dot)
+                        .underline(DesignVersion.isClassicLayout, pattern: .dot)
                         .foregroundStyle(Brand.rose)
                 }
                 .buttonStyle(.plain)
-                .font(DesignVersion.isClassic ? .title3 : .title3.weight(.medium))
+                .font(DesignVersion.isClassicLayout ? .title3 : .title3.weight(.medium))
                 .padding(.leading, 10)
                 .transition(.opacity)
             }
@@ -126,7 +126,7 @@ private struct NewestWord: View {
 
     var body: some View {
         Button(action: action) {
-            if DesignVersion.isClassic {
+            if DesignVersion.isClassicLayout {
                 // The first design's dotted link, as on the site.
                 Text(word)
                     .underline(pattern: .dot)

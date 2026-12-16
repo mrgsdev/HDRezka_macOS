@@ -92,7 +92,7 @@ struct PlayerView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                     .background(.black.opacity(0.55), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(DesignVersion.isClassic ? 0 : 0.1)))
+                    .overlay(Capsule().strokeBorder(.white.opacity(DesignVersion.isClassicLayout ? 0 : 0.1)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -339,7 +339,12 @@ private struct LoadingBadge: View {
     var body: some View {
         VStack(spacing: 12) {
             Group {
-                if DesignVersion.isClassic {
+                if DesignVersion.isEco {
+                    // Still: a spinning ring redraws every frame over the video.
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 30))
+                        .frame(width: 40, height: 40)
+                } else if DesignVersion.isClassicLayout {
                     ClassicSpinningRing()
                 } else {
                     // The app's rose arc, on a white track that reads over any picture.
@@ -362,8 +367,8 @@ private struct LoadingBadge: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 28)
         .padding(.vertical, 20)
-        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 16 : Radius.hero, style: DesignVersion.isClassic ? .circular : .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(.white.opacity(DesignVersion.isClassic ? 0 : 0.1)))
+        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: DesignVersion.isClassicLayout ? 16 : Radius.hero, style: DesignVersion.isClassicLayout ? .circular : .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.hero, style: .continuous).strokeBorder(.white.opacity(DesignVersion.isClassicLayout ? 0 : 0.1)))
         .environment(\.colorScheme, .dark)
     }
 }
@@ -384,7 +389,7 @@ private struct RecoveryNote: View {
                     .foregroundStyle(.white.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if DesignVersion.isClassic {
+            if DesignVersion.isClassicLayout {
                 Button("Понятно", action: onClose)
                     .controlSize(.small)
             } else {
@@ -396,8 +401,8 @@ private struct RecoveryNote: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .frame(maxWidth: 520)
-        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 14 : Radius.panel, style: DesignVersion.isClassic ? .circular : .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(.white.opacity(DesignVersion.isClassic ? 0 : 0.1)))
+        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: DesignVersion.isClassicLayout ? 14 : Radius.panel, style: DesignVersion.isClassicLayout ? .circular : .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(.white.opacity(DesignVersion.isClassicLayout ? 0 : 0.1)))
         .environment(\.colorScheme, .dark)
     }
 }

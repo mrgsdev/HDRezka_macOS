@@ -20,12 +20,12 @@ struct RouletteView: View {
         ScrollView {
             VStack(spacing: 22) {
                 Group {
-                    if DesignVersion.isClassic { classicFilters } else { filters }
+                    if DesignVersion.isClassicLayout { classicFilters } else { filters }
                 }
-                .padding(.horizontal, DesignVersion.isClassic ? 28 : Metrics.margin)
+                .padding(.horizontal, DesignVersion.isClassicLayout ? 28 : Metrics.margin)
                 if model.isEmptyForAge, let limit = ParentalControl.shared.limit {
                     Group {
-                        if DesignVersion.isClassic { classicEmptyForAge(limit) } else { emptyForAge(limit) }
+                        if DesignVersion.isClassicLayout { classicEmptyForAge(limit) } else { emptyForAge(limit) }
                     }
                     .frame(height: 420)
                 } else {
@@ -46,12 +46,12 @@ struct RouletteView: View {
                     }
 
                     // Right under the reel, so rolling again is never below the fold.
-                    if DesignVersion.isClassic { classicControls } else { controls }
+                    if DesignVersion.isClassicLayout { classicControls } else { controls }
                 }
 
                 if model.phase == .done, let pick = model.pick, mode == .reel || scratchedPick == pick.item.id {
                     RouletteResult(model: pick)
-                        .padding(.horizontal, DesignVersion.isClassic ? 28 : Metrics.margin)
+                        .padding(.horizontal, DesignVersion.isClassicLayout ? 28 : Metrics.margin)
                         .transition(.opacity.combined(with: .offset(y: 12)))
                 } else if let error = model.error {
                     Text(error.localizedDescription)
@@ -184,7 +184,7 @@ struct RouletteView: View {
                 .accessibilityLabel("Режим")
 
             Button {
-                Task { await model.roll(animated: mode == .reel && !withoutAnimation) }
+                Task { await model.roll(animated: mode == .reel && !withoutAnimation && !DesignVersion.isEco) }
             } label: {
                 if mode == .scratch {
                     Label(model.phase == .done ? "Новая карта" : "Взять карту", systemImage: "rectangle.portrait.on.rectangle.portrait.angled.fill")
@@ -199,7 +199,8 @@ struct RouletteView: View {
             // Nothing to roll from until the first list has come, unless it failed and a roll should retry.
             .disabled(model.isBusy || (model.reel.isEmpty && model.error == nil))
 
-            if mode == .reel {
+            // «Эко» never spins the reel, so there is nothing to switch off.
+            if mode == .reel, !DesignVersion.isEco {
                 Toggle("Без анимации", isOn: $withoutAnimation)
                     .toggleStyle(.switch)
                     .controlSize(.small)
@@ -297,7 +298,7 @@ struct RouletteView: View {
             .fixedSize()
 
             Button {
-                Task { await model.roll(animated: mode == .reel && !withoutAnimation) }
+                Task { await model.roll(animated: mode == .reel && !withoutAnimation && !DesignVersion.isEco) }
             } label: {
                 if mode == .scratch {
                     Label(model.phase == .done ? "Новая карта" : "Взять карту", systemImage: "rectangle.portrait.on.rectangle.portrait.angled.fill")
@@ -313,7 +314,8 @@ struct RouletteView: View {
             // Nothing to roll from until the first list has come, unless it failed and a roll should retry.
             .disabled(model.isBusy || (model.reel.isEmpty && model.error == nil))
 
-            if mode == .reel {
+            // «Эко» never spins the reel, so there is nothing to switch off.
+            if mode == .reel, !DesignVersion.isEco {
                 Toggle("Без анимации", isOn: $withoutAnimation)
                     .toggleStyle(.switch)
                     .controlSize(.small)
@@ -340,7 +342,9 @@ private struct RouletteReel: View {
             TimelineView(.animation(paused: model.spin == nil)) { context in
                 let position = model.spin?.position(at: context.date) ?? model.position
                 ZStack {
-                    glow(width: width)
+                    if !DesignVersion.isEco {
+                        glow(width: width)
+                    }
                     ForEach(visibleIndices(around: position), id: \.self) { index in
                         let distance = Double(index) - position
                         card(model.reel[index], width: width, distance: distance)
@@ -364,7 +368,7 @@ private struct RouletteReel: View {
         let poster = ReelCard(item: item, width: width, isLit: away < 0.5)
             .scaleEffect(max(Self.minScale, 1 - Self.shrink * away))
             .opacity(1 - 0.28 * min(away, 2.5))
-            .blur(radius: min(away, 2) * 1.2)
+            .blur(radius: DesignVersion.isEco ? 0 : min(away, 2) * 1.2)
             .offset(x: offset(for: CGFloat(distance), width: width))
             .zIndex(-Double(away))
         if isPick {
@@ -388,7 +392,7 @@ private struct RouletteReel: View {
     }
 
     private func glow(width: CGFloat) -> some View {
-        let color = model.glow ?? (DesignVersion.isClassic ? Color(red: 0.85, green: 0.1, blue: 0.12) : Brand.rose)
+        let color = model.glow ?? (DesignVersion.isClassicLayout ? Color(red: 0.85, green: 0.1, blue: 0.12) : Brand.rose)
         return Ellipse()
             .fill(RadialGradient(colors: [color.opacity(0.7), color.opacity(0)], center: .center, startRadius: 0, endRadius: width * 1.5))
             // Within the reel's height, so the scroll view's edge never cuts it off straight.
@@ -425,9 +429,9 @@ private struct ReelCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
             }
-            .clipShape(RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 16 : Radius.hero, style: DesignVersion.isClassic ? .circular : .continuous))
-            .overlay(RoundedRectangle(cornerRadius: DesignVersion.isClassic ? 16 : Radius.hero, style: DesignVersion.isClassic ? .circular : .continuous).strokeBorder(.white.opacity(isLit ? 0.25 : 0.1)))
-            .shadow(color: .black.opacity(isLit ? 0.5 : 0.2), radius: isLit ? 24 : 8, y: 10)
+            .clipShape(RoundedRectangle(cornerRadius: DesignVersion.isClassicLayout ? 16 : Radius.hero, style: DesignVersion.isClassicLayout ? .circular : .continuous))
+            .overlay(RoundedRectangle(cornerRadius: DesignVersion.isClassicLayout ? 16 : Radius.hero, style: DesignVersion.isClassicLayout ? .circular : .continuous).strokeBorder(.white.opacity(isLit ? 0.25 : 0.1)))
+            .shadowUnlessEco(color: .black.opacity(isLit ? 0.5 : 0.2), radius: isLit ? 24 : 8, y: 10)
     }
 }
 
@@ -438,7 +442,7 @@ private struct RouletteResult: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             classicBody
         } else {
             cinemaBody
@@ -607,7 +611,7 @@ private struct MultiChoice<Option: Hashable>: View {
 
     @ViewBuilder
     private var button: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             Button {
                 isOpen.toggle()
             } label: {
@@ -645,7 +649,7 @@ private struct MultiChoice<Option: Hashable>: View {
                 }
                 .frame(maxHeight: 360)
                 Group {
-                    if DesignVersion.isClassic {
+                    if DesignVersion.isClassicLayout {
                         Button("Сбросить") { selection = [] }
                     } else {
                         Button("Сбросить") { selection = [] }

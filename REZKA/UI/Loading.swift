@@ -123,7 +123,7 @@ struct LoadingView: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             ProgressView()
         } else {
             spinner
@@ -159,7 +159,7 @@ struct SpinnerRing: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             // The first design's system spinner.
             ProgressView().controlSize(size <= 20 ? .small : .regular)
         } else {

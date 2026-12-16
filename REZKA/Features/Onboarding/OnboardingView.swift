@@ -197,10 +197,12 @@ struct OnboardingView: View {
         .background {
             ZStack {
                 Brand.background
-                RadialGradient(colors: [Brand.rose.opacity(DesignVersion.isClassic ? 0.28 : 0.26), .clear], center: UnitPoint(x: 0.22, y: 0.4), startRadius: 0, endRadius: 420)
+                RadialGradient(colors: [Brand.rose.opacity(DesignVersion.isClassicLayout ? 0.28 : 0.26), .clear], center: UnitPoint(x: 0.22, y: 0.4), startRadius: 0, endRadius: 420)
             }
         }
         .onAppear {
+            // The labels float round the picture, except in «Эко», where nothing moves for looks.
+            guard !DesignVersion.isEco else { return }
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { isFloating = true }
         }
     }
@@ -287,7 +289,7 @@ struct OnboardingView: View {
                     .font(.callout)
                 }
             }
-            if DesignVersion.isClassic {
+            if DesignVersion.isClassicLayout {
                 HStack(spacing: 18) {
                     Link(destination: URL(string: "https://rezka.ag/rules/")!) {
                         Label("Правила сайта HDrezka", systemImage: "doc.text")
@@ -343,10 +345,10 @@ struct OnboardingView: View {
             case let .symbol(name):
                 Image(systemName: name)
                     .font(.system(size: 80, weight: .semibold))
-                    .foregroundStyle(DesignVersion.isClassic
+                    .foregroundStyle(DesignVersion.isClassicLayout
                         ? LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.6)], startPoint: .top, endPoint: .bottom)
                         : Brand.roseGradient)
-                    .shadow(color: Brand.rose.opacity(DesignVersion.isClassic ? 0.4 : 0.45), radius: 18)
+                    .shadow(color: Brand.rose.opacity(DesignVersion.isClassicLayout ? 0.4 : 0.45), radius: 18)
             case let .medal(id):
                 if let medal = Achievement.all.first(where: { $0.id == id })?.medal {
                     MedalView(medal: medal, size: 170)
@@ -358,7 +360,7 @@ struct OnboardingView: View {
                     .font(.callout.weight(.semibold))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(.regularMaterial, in: Capsule())
+                    .background(DesignVersion.isEco ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial), in: Capsule())
                     .overlay(Capsule().strokeBorder(Brand.stroke))
                     .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
                     .offset(Self.chipPlaces[index % Self.chipPlaces.count])
@@ -384,7 +386,7 @@ struct OnboardingView: View {
             }
             .animation(Motion.hover, value: index)
             Spacer()
-            if DesignVersion.isClassic {
+            if DesignVersion.isClassicLayout {
                 if index > 0 {
                     Button("Назад") { go(to: index - 1) }
                         .controlSize(.large)

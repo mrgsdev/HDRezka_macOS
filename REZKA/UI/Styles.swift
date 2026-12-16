@@ -252,7 +252,7 @@ private struct Surface: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             // The first design's flat panel: 14 points round where a panel now has 16.
             content.background(Brand.panel, in: RoundedRectangle(cornerRadius: cornerRadius == Radius.panel ? 14 : cornerRadius))
         } else {
@@ -270,7 +270,7 @@ extension View {
     /// and below; the first design had 28 all round.
     @ViewBuilder
     func pagePadding() -> some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             padding(28)
         } else {
             padding(.horizontal, Metrics.margin)

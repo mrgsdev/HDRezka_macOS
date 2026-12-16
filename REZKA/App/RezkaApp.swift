@@ -14,6 +14,7 @@ struct RezkaApp: App {
             RootView()
                 .environment(AuthSession.shared)
                 .environment(WatchProgressStore.shared)
+                .ecoStill()
                 .frame(minWidth: 960, minHeight: 620)
         }
         .defaultSize(width: 1320, height: 860)
@@ -25,6 +26,7 @@ struct RezkaApp: App {
             if let request {
                 PlayerView(request: request)
                     .environment(AuthSession.shared)
+                    .ecoStill()
                     // Video looks best framed in dark, whatever the app's theme.
                     .preferredColorScheme(.dark)
             }
@@ -74,6 +76,7 @@ struct RezkaApp: App {
         Settings {
             SettingsView()
                 .environment(AuthSession.shared)
+                .ecoStill()
         }
     }
 }

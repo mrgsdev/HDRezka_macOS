@@ -12,7 +12,7 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                if DesignVersion.isClassic {
+                if DesignVersion.isClassicLayout {
                     Picker("Тема", selection: $appearance) {
                         ForEach(AppearancePreference.allCases) { Text($0.title).tag($0) }
                     }
@@ -44,7 +44,7 @@ struct AppearanceSettingsView: View {
             .onChange(of: appearance) { _, value in AppearancePreference.current = value }
 
             Section("Дизайн") {
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     ForEach(DesignVersion.allCases) { version in
                         DesignOption(version: version, isSelected: design == version, isRunning: version == DesignVersion.running) {
                             design = version
@@ -84,7 +84,7 @@ struct AppearanceSettingsView: View {
         }
         .formStyle(.grouped)
         // Room for the language's relaunch row too, so the window keeps its size when it shows.
-        .frame(width: 560, height: DesignVersion.isClassic ? 600 : 660)
+        .frame(width: 560, height: DesignVersion.isClassicLayout ? 620 : 660)
     }
 }
 
@@ -103,7 +103,7 @@ private struct DesignOption: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 MiniWindow(isDark: colorScheme == .dark, design: version)
-                    .frame(width: 210, height: 118)
+                    .frame(width: 148, height: 84)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.black.opacity(0.12)))
                     .padding(3)
@@ -198,34 +198,41 @@ private struct ThemeOption: View {
 }
 
 /// A sketch of the library window in a design: a sidebar with the accent's row and a shelf of posters,
-/// drawn in fixed colors so either design shows as it is, whichever runs now. It scales with its frame.
+/// drawn in fixed colors so each design shows as it is, whichever runs now. It scales with its frame.
 private struct MiniWindow: View {
     let isDark: Bool
     var design: DesignVersion = .cinema
 
-    private var isClassic: Bool { design == .classic }
+    /// The first design's flat posters with a tab in the corner, which «Эко» keeps.
+    private var isClassic: Bool { design != .cinema }
 
     private var accent: Color {
-        isClassic
-            ? Color(red: 0.227, green: 0.573, blue: 0.651)
-            : isDark ? Color(red: 0.949, green: 0.271, blue: 0.416) : Color(red: 0.878, green: 0.208, blue: 0.353)
+        switch design {
+        case .classic: Color(red: 0.227, green: 0.573, blue: 0.651)
+        case .eco: isDark ? Color(red: 0.48, green: 0.48, blue: 0.51) : Color(red: 0.3, green: 0.3, blue: 0.33)
+        case .cinema: isDark ? Color(red: 0.949, green: 0.271, blue: 0.416) : Color(red: 0.878, green: 0.208, blue: 0.353)
+        }
     }
 
     private var canvas: Color {
-        switch (isClassic, isDark) {
-        case (true, true): Color(red: 0.01, green: 0.07, blue: 0.1)
-        case (true, false): Color(red: 0.93, green: 0.95, blue: 0.96)
-        case (false, true): Color(red: 0.07, green: 0.09, blue: 0.13)
-        case (false, false): Color(red: 0.95, green: 0.96, blue: 0.97)
+        switch (design, isDark) {
+        case (.classic, true): Color(red: 0.01, green: 0.07, blue: 0.1)
+        case (.classic, false): Color(red: 0.93, green: 0.95, blue: 0.96)
+        case (.eco, true): .black
+        case (.eco, false): Color(red: 0.91, green: 0.91, blue: 0.92)
+        case (.cinema, true): Color(red: 0.07, green: 0.09, blue: 0.13)
+        case (.cinema, false): Color(red: 0.95, green: 0.96, blue: 0.97)
         }
     }
 
     private var sidebar: Color {
-        switch (isClassic, isDark) {
-        case (true, true): Color(red: 0.08, green: 0.14, blue: 0.17)
-        case (true, false): Color(red: 0.87, green: 0.9, blue: 0.92)
-        case (false, true): Color(red: 0.13, green: 0.15, blue: 0.19)
-        case (false, false): Color(red: 0.89, green: 0.9, blue: 0.92)
+        switch (design, isDark) {
+        case (.classic, true): Color(red: 0.08, green: 0.14, blue: 0.17)
+        case (.classic, false): Color(red: 0.87, green: 0.9, blue: 0.92)
+        case (.eco, true): Color(red: 0.1, green: 0.1, blue: 0.11)
+        case (.eco, false): Color(red: 0.86, green: 0.86, blue: 0.87)
+        case (.cinema, true): Color(red: 0.13, green: 0.15, blue: 0.19)
+        case (.cinema, false): Color(red: 0.89, green: 0.9, blue: 0.92)
         }
     }
 
@@ -241,7 +248,12 @@ private struct MiniWindow: View {
 
     private var sketch: some View {
         let line = isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
-        let posters: [Color] = isDark
+        let posters: [Color] = design == .eco
+            // Posters keep their colors in «Эко», only quieter here so the sketch reads as dim.
+            ? (isDark
+                ? [Color(red: 0.25, green: 0.22, blue: 0.32), Color(red: 0.33, green: 0.24, blue: 0.22), Color(red: 0.2, green: 0.28, blue: 0.3)]
+                : [Color(red: 0.6, green: 0.64, blue: 0.72), Color(red: 0.78, green: 0.66, blue: 0.6), Color(red: 0.62, green: 0.72, blue: 0.66)])
+            : isDark
             ? [Color(red: 0.36, green: 0.3, blue: 0.5), Color(red: 0.5, green: 0.32, blue: 0.3), Color(red: 0.26, green: 0.4, blue: 0.44)]
             : [Color(red: 0.62, green: 0.7, blue: 0.86), Color(red: 0.94, green: 0.72, blue: 0.62), Color(red: 0.66, green: 0.84, blue: 0.74)]
         return HStack(spacing: 0) {

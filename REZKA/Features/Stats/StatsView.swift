@@ -39,7 +39,7 @@ struct StatsView: View {
         let summary = summary()
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if DesignVersion.isClassic { classicHeader } else { header }
+                if DesignVersion.isClassicLayout { classicHeader } else { header }
                 if span != .all {
                     goal
                 }
@@ -239,7 +239,7 @@ struct StatsView: View {
 
     @ViewBuilder
     private func tile(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
-        if DesignVersion.isClassic {
+        if DesignVersion.isClassicLayout {
             classicTile(value, title, icon)
         } else {
             cinemaTile(value, title, icon)

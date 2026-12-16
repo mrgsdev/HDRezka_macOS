@@ -86,7 +86,9 @@ private struct AchievementBannerView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        // «Эко» shows it on an opaque fill, with nothing blurred behind it.
+        .background(DesignVersion.isEco ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.regularMaterial),
+                    in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.12)))
         .shadow(color: .black.opacity(0.3), radius: 16, y: 6)
         .padding(20)
