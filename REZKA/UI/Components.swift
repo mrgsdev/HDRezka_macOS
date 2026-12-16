@@ -513,13 +513,7 @@ struct MediaGrid: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isText {
-            if !items.isEmpty, visible.isEmpty {
-                KidModeEmptyView()
-            } else {
-                TextList(items: visible, onReachEnd: onReachEnd, actions: actions)
-            }
-        } else if DesignVersion.isClassicLayout {
+        if DesignVersion.isClassicLayout, !DesignVersion.isText {
             ClassicMediaGrid(items: items, onReachEnd: onReachEnd, actions: actions)
         } else {
             grid
@@ -530,6 +524,9 @@ struct MediaGrid: View {
         Group {
             if !items.isEmpty, visible.isEmpty, extraPages >= Self.maxExtraPages || ParentalControl.shared.limit == nil {
                 KidModeEmptyView()
+            } else if DesignVersion.isText {
+                // «Минимум»: one title to a line, with the same look further when kid mode hides most.
+                TextList(items: visible, onReachEnd: onReachEnd, actions: actions)
             } else {
                 LazyVGrid(columns: Self.columns, alignment: .leading, spacing: Metrics.gridRowSpacing) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
