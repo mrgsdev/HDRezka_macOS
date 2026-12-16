@@ -371,6 +371,24 @@ struct EpisodesSection: View {
                 Text(error.localizedDescription)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 28)
+            } else if let season = model.selectedSeason, DesignVersion.isText {
+                // «Минимум»: the episodes as lines, not tiles.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(season.episodes) { episode in
+                        let scheduled = model.scheduleEpisode(for: episode)
+                        TextEpisodeRow(
+                            episode: episode,
+                            entry: progress.entry(postId: details.postId, seasonId: episode.seasonId, episodeId: episode.id),
+                            isWatched: scheduled.map { model.watchedEpisodes.contains($0.id) } ?? false,
+                            onToggleWatched: scheduled.map { scheduled in { Task { await model.toggleWatched(scheduled) } } }
+                        ) {
+                            model.play(episode: episode)
+                        }
+                        Divider()
+                    }
+                }
+                .frame(maxWidth: 900, alignment: .leading)
+                .padding(.horizontal, 28)
             } else if let season = model.selectedSeason {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                     ForEach(season.episodes) { episode in
@@ -1202,5 +1220,54 @@ private struct ClassicCommentCard: View {
             result += piece
         }
         return result
+    }
+}
+
+// MARK: - Версия 4
+
+/// «Минимум»'s episode: one line with its name and how far it was watched. Plays on a click; its
+/// «просмотрено» mark changes from the context menu, as on the tiles.
+private struct TextEpisodeRow: View {
+    let episode: Episode
+    let entry: WatchProgressStore.Entry?
+    var isWatched = false
+    var onToggleWatched: (() -> Void)? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                Text(episode.title)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                if entry?.isFinished == true || isWatched {
+                    Text("Просмотрено")
+                        .foregroundStyle(.secondary)
+                } else if let entry {
+                    Text(entry.fraction, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.system(size: 13))
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(action: action) {
+                Label("Смотреть", systemImage: "play.fill")
+            }
+            if let onToggleWatched {
+                Button(action: onToggleWatched) {
+                    Label(isWatched ? "Снять отметку «просмотрено»" : "Отметить просмотренной",
+                          systemImage: isWatched ? "eye.slash" : "eye")
+                }
+            }
+        }
     }
 }
