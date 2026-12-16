@@ -76,6 +76,7 @@ struct TextShelf<Title: View>: View {
         }
         .frame(maxWidth: 900, alignment: .leading)
         .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -99,5 +100,6 @@ struct TextList: View {
             }
         }
         .frame(maxWidth: 900, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

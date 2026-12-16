@@ -64,6 +64,9 @@ struct MainView: View {
                     content(for: item)
                         .mediaDestinations()
                 }
+                // The whole detail column, even when a page's content is narrower, such as a list
+                // kept to a readable width; otherwise the window shows through at the sides.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(item)
                 // One section gives way to the next with a quick crossfade instead of a cut.
                 .transition(.opacity)
