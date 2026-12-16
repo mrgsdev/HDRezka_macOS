@@ -28,8 +28,10 @@ struct TextRow: View {
                         .lineLimit(1)
                 }
                 if let kind = item.kind.title {
+                    // Secondary, not tertiary: on the dark theme's black, tertiary text all but vanishes.
                     Text(kind)
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                         .frame(width: 92, alignment: .trailing)
                 }
             }
