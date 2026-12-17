@@ -26,8 +26,8 @@ final class PlayerSession {
 
 /// The two panels over the controls.
 enum PlayerPanel: Equatable {
-    /// «Субтитры».
-    case subtitles
+    /// «Озвучка | Субтитры».
+    case audio
     /// «Качество | Скорость».
     case settings
 }

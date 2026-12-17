@@ -7997,6 +7997,56 @@
           }
         }
       }
+    },
+    "Озвучка и субтитры": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dub and Subtitles"
+          }
+        }
+      }
+    },
+    "нет этой серии": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no such episode"
+          }
+        }
+      }
+    },
+    "В этой озвучке нет серии, которая сейчас идёт": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This dub doesn’t have the episode that’s playing"
+          }
+        }
+      }
+    },
+    "Только для HDrezka Premium": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HDrezka Premium only"
+          }
+        }
+      }
+    },
+    "Не удалось включить озвучку «%@»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t switch to the “%@” dub"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

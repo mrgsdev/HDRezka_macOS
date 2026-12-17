@@ -375,7 +375,8 @@ final class DetailsModel {
             kind: item.kind == .unknown ? (details.isSeries ? .series : .film) : item.kind,
             path: details.path,
             countries: details.countries,
-            year: details.year
+            year: details.year,
+            translators: details.translators
         ))
     }
 }

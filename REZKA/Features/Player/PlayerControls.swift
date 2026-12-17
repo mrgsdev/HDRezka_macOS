@@ -3,7 +3,7 @@ import SwiftUI
 /// The controls a keyboard can focus, to tell Space meant for a focused button from Space meant for
 /// the video.
 enum PlayerControl: Hashable {
-    case playPause, back, forward, mute, volume, timeLeft, remaining, next, subtitles, settings, pictureInPicture, fullScreen
+    case playPause, back, forward, mute, volume, timeLeft, remaining, next, audio, settings, pictureInPicture, fullScreen
 }
 
 // MARK: - Top
@@ -143,16 +143,16 @@ struct PlayerBottomBar: View {
                 }
                 .padding(.trailing, 6)
             }
-            if controller.stream?.subtitles.isEmpty == false {
-                Button { onTogglePanel(.subtitles) } label: {
+            if controller.translators.count > 1 || controller.stream?.subtitles.isEmpty == false {
+                Button { onTogglePanel(.audio) } label: {
                     Image(systemName: controller.subtitle == nil ? "captions.bubble" : "captions.bubble.fill")
                         .font(.system(size: 17, weight: .semibold))
                 }
-                .buttonStyle(PlayerIconButtonStyle(look: look, isOn: chrome.panel == .subtitles))
-                .focused(focus, equals: .subtitles)
-                .help("Субтитры")
-                .accessibilityLabel("Субтитры")
-                .accessibilityValue(Text(verbatim: controller.subtitle?.label ?? String(localized: "Выключены")))
+                .buttonStyle(PlayerIconButtonStyle(look: look, isOn: chrome.panel == .audio))
+                .focused(focus, equals: .audio)
+                .help("Озвучка и субтитры")
+                .accessibilityLabel("Озвучка и субтитры")
+                .accessibilityValue(Text(verbatim: [controller.request.translator.name, controller.subtitle?.label].compactMap { $0 }.joined(separator: ", ")))
             }
             Button { onTogglePanel(.settings) } label: {
                 Image(systemName: "gearshape")

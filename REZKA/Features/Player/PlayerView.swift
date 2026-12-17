@@ -2,7 +2,7 @@ import AVKit
 import SwiftUI
 
 /// The player window: the video in its own layer, and over it the player's own controls, drawn in the
-/// app's design: the title at the top, the seek bar and the buttons at the bottom, panels for the
+/// app's design: the title at the top, the seek bar and the buttons at the bottom, panels for the dub,
 /// subtitles, quality and speed. Subtitles are drawn over the video too.
 struct PlayerView: View {
     @State private var session: PlayerSession
@@ -88,12 +88,27 @@ struct PlayerView: View {
                         .padding(.top, 64)
                         .transition(.opacity)
                 }
+
+                if let notice = controller.notice {
+                    Text(verbatim: notice)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .playerPanelBackground(look, cornerRadius: 18)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, 64)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                        .accessibilityAddTraits(.isStaticText)
+                }
             }
         }
         .ignoresSafeArea()
         .animation(.easeOut(duration: 0.2), value: controller.seekHint == nil)
         .animation(.easeOut(duration: 0.2), value: controller.isLoading || controller.isBuffering || controller.isRecovering)
         .animation(.easeOut(duration: 0.2), value: controller.showsRecoveryNote)
+        .animation(.easeOut(duration: 0.2), value: controller.notice)
         .animation(.easeOut(duration: 0.2), value: session.pictureInPicture.isActive)
         .animation(chrome.isVisible ? .easeOut(duration: 0.18) : .easeInOut(duration: 0.45), value: chrome.isVisible)
         .background(.black)

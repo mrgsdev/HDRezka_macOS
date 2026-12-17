@@ -6,7 +6,7 @@ import os
 /// Plays one title in the player window: picks the stream and quality, shows WebVTT subtitles,
 /// resumes where the viewer stopped, moves on to the next episode and syncs the position with the site.
 /// Same rules as the Apple TV player. Also holds what the player's own controls show: where playback
-/// is, what has loaded and the volume.
+/// is, what has loaded, the volume and the dubs.
 @MainActor
 @Observable
 final class PlayerController {
@@ -53,6 +53,12 @@ final class PlayerController {
     /// 0…1, kept between windows and launches.
     private(set) var volume: Float
     private(set) var isMuted: Bool
+    /// Dubs found to have no video for the episode on screen, so the dub panel greys them out.
+    private(set) var translatorsWithoutEpisode: Set<String> = []
+    /// The dub being switched to, while its video is looked up.
+    private(set) var pendingTranslator: Translator?
+    /// A short message over the video, such as a dub that would not load; nil hides it.
+    private(set) var notice: String?
     /// The video plays on a TV through AirPlay.
     private(set) var isAirPlayActive = false
 
@@ -93,6 +99,8 @@ final class PlayerController {
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var subtitleTask: Task<Void, Never>?
     @ObservationIgnored private var remoteSaveTask: Task<Void, Never>?
+    @ObservationIgnored private var translatorTask: Task<Void, Never>?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var pendingSeek: Double?
     @ObservationIgnored private var usingFallback = false
     @ObservationIgnored private var lastLocalSave = Date.distantPast
@@ -685,6 +693,9 @@ final class PlayerController {
     func playNext() {
         guard let next = nextEpisode else { return }
         recordProgress(force: true)
+        translatorTask?.cancel()
+        pendingTranslator = nil
+        translatorsWithoutEpisode = []
         request.seasonId = next.seasonId
         request.episodeId = next.id
         player.pause()
@@ -702,6 +713,79 @@ final class PlayerController {
         return "\(season), \(next.title)"
     }
 
+    // MARK: Dubs
+
+    /// Every dub of the title; only the one playing when the window was opened without the list.
+    var translators: [Translator] {
+        guard let all = request.translators, !all.isEmpty else { return [request.translator] }
+        return all
+    }
+
+    /// Plays the same episode or film in another dub, from where it is now, at the same speed and
+    /// with the same subtitles. For a series, the dub's episodes are looked up first: should it lack
+    /// this one, it is greyed out in the panel and the dub on screen plays on. A failure says so and
+    /// changes nothing either.
+    func switchTranslator(_ translator: Translator) {
+        guard translator != request.translator, !isTornDown else { return }
+        translatorTask?.cancel()
+        pendingTranslator = translator
+        let request = request
+        translatorTask = Task { [weak self] in
+            do {
+                var seasons = request.seasons
+                if let seasonId = request.seasonId, let episodeId = request.episodeId {
+                    seasons = try await RezkaClient.shared.seasons(postId: request.postId, translatorId: translator.id, favs: request.favs)
+                    try Task.checkCancellation()
+                    let hasEpisode = seasons.contains { $0.id == seasonId && $0.episodes.contains { $0.id == episodeId } }
+                    guard hasEpisode else {
+                        self?.translatorsWithoutEpisode.insert(translator.id)
+                        self?.pendingTranslator = nil
+                        return
+                    }
+                }
+                let stream = try await RezkaClient.shared.stream(
+                    postId: request.postId,
+                    translator: translator,
+                    seasonId: request.seasonId,
+                    episodeId: request.episodeId,
+                    favs: request.favs
+                )
+                try Task.checkCancellation()
+                guard let self, !self.isTornDown else { return }
+                // The same quality when the dub has it, else as at the start.
+                guard let quality = stream.qualities.first(where: { $0.label == self.quality?.label })
+                    ?? QualityPreference.pick(from: stream.qualities, allowPremium: AuthSession.shared.isPremium)
+                else { throw RezkaError.noStreams }
+                let position = self.seekTarget ?? self.currentPosition
+                // The old dub's place is saved under it before the new one takes over.
+                self.recordProgress(force: true)
+                self.request.translator = translator
+                self.request.seasons = seasons
+                self.stream = stream
+                self.pendingTranslator = nil
+                self.resetRecovery()
+                self.play(quality, at: position)
+                self.restoreSubtitle()
+            } catch is CancellationError {
+            } catch {
+                guard let self else { return }
+                self.pendingTranslator = nil
+                AuthSession.shared.handle(error)
+                self.show(notice: String(localized: "Не удалось включить озвучку «\(translator.name)»"))
+            }
+        }
+    }
+
+    private func show(notice: String) {
+        self.notice = notice
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
     // MARK: Teardown
 
     /// Saves the final position and stops playback when the window closes.
@@ -717,6 +801,8 @@ final class PlayerController {
         }
         loadTask?.cancel()
         subtitleTask?.cancel()
+        translatorTask?.cancel()
+        noticeTask?.cancel()
         seekHintTask?.cancel()
         bufferingTask?.cancel()
         clockTask?.cancel()

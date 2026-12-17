@@ -6,9 +6,10 @@ struct PlaybackRequest: Codable, Hashable {
     let title: String
     let posterURL: URL?
     let favs: String
-    let translator: Translator
+    /// Changes when another dub is picked in the player.
+    var translator: Translator
     /// All seasons for this translator; used for "next episode".
-    let seasons: [Season]
+    var seasons: [Season]
     var seasonId: String?
     var episodeId: String?
     /// nil resumes from the saved position, 0 starts over.
@@ -20,4 +21,6 @@ struct PlaybackRequest: Codable, Hashable {
     /// For the achievements: where the title is from and when it came out.
     var countries: [String]?
     var year: Int?
+    /// Every dub of the title, for the player's dub panel; nil shows only the one playing.
+    var translators: [Translator]?
 }

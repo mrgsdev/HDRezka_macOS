@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One choice in a panel, such as subtitles or a speed.
+/// One choice in a panel, such as a dub or a speed.
 struct PanelOption: Identifiable {
     let id: String
     let title: String
@@ -9,7 +9,7 @@ struct PanelOption: Identifiable {
     var isPremium = false
     var isSelected = false
     var isEnabled = true
-    /// The choice is on its way.
+    /// The choice is on its way, such as a dub whose episodes are being looked up.
     var isBusy = false
     var help: String?
     let action: () -> Void
@@ -27,7 +27,7 @@ struct PanelColumn: Identifiable {
 extension PlayerPanel {
     var title: LocalizedStringKey {
         switch self {
-        case .subtitles: "Субтитры"
+        case .audio: "Озвучка и субтитры"
         case .settings: "Качество и скорость"
         }
     }
@@ -35,11 +35,35 @@ extension PlayerPanel {
     @MainActor
     func columns(for controller: PlayerController) -> [PanelColumn] {
         switch self {
-        case .subtitles:
-            [subtitles(controller)]
+        case .audio:
+            [dubs(controller), subtitles(controller)]
         case .settings:
             [qualities(controller), speeds(controller)]
         }
+    }
+
+    @MainActor
+    private func dubs(_ controller: PlayerController) -> PanelColumn {
+        let current = controller.request.translator
+        let options = controller.translators.map { translator in
+            let lacksEpisode = controller.translatorsWithoutEpisode.contains(translator.id)
+            // Without Premium a premium dub plays a teaser of a minute, then the window closes.
+            let isLocked = translator.isPremium && !AuthSession.shared.isPremium && translator.id != current.id
+            return PanelOption(
+                id: "dub-\(translator.id)",
+                title: translator.name,
+                detail: lacksEpisode ? String(localized: "нет этой серии") : translator.isPremium ? "★ Premium" : nil,
+                isPremium: translator.isPremium && !lacksEpisode,
+                isSelected: translator.id == current.id,
+                isEnabled: !lacksEpisode && !isLocked,
+                isBusy: controller.pendingTranslator?.id == translator.id,
+                help: isLocked ? String(localized: "Только для HDrezka Premium")
+                    : lacksEpisode ? String(localized: "В этой озвучке нет серии, которая сейчас идёт") : nil
+            ) {
+                controller.switchTranslator(translator)
+            }
+        }
+        return PanelColumn(id: "dubs", title: "Озвучка", options: options)
     }
 
     @MainActor
@@ -132,7 +156,7 @@ extension PlayerChrome {
     }
 }
 
-/// The open panel over the controls: its columns side by side, a checkmark at what is chosen.
+/// The open panel over the controls: two columns side by side, a checkmark at what is chosen.
 struct PlayerPanelView: View {
     let panel: PlayerPanel
     let controller: PlayerController
@@ -193,7 +217,7 @@ private struct PanelColumnView: View {
                     .padding(.horizontal, 10)
                     .frame(height: 30)
             } else {
-                // A long list scrolls; a short one takes only the room it needs.
+                // A long list of dubs scrolls; a short one takes only the room it needs.
                 ViewThatFits(in: .vertical) {
                     rows(scrollTo: nil)
                     ScrollViewReader { proxy in
