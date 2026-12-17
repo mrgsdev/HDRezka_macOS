@@ -22,6 +22,7 @@
 
 <p align="center">
   📬 <a href="mailto:mrgsdev@gmail.com">mrgsdev@gmail.com</a> &nbsp;·&nbsp;
+  💬 <a href="https://t.me/rezkamovie?direct">Написать автору в Telegram</a> &nbsp;·&nbsp;
   📺 <a href="https://github.com/mrgsdev/HDRezka_Apple_TV">Версия для Apple TV</a>
 </p>
 
