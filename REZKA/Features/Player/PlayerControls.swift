@@ -233,12 +233,11 @@ struct PlayerBottomBar: View {
         .accessibilityLabel(Text("Следующая серия: \(title)"))
     }
 
-    /// The speed when it isn't the usual one, otherwise how sharp the picture is: «4K», «HD».
+    /// The speed when it isn't the usual one, otherwise how sharp the picture is: «4K», «2K», «HD».
     private var settingsBadge: String? {
         if controller.speed != 1 { return controller.speed.formatted(.number.locale(AppLanguage.locale)) + "×" }
-        guard let quality = controller.quality else { return nil }
-        if quality.rank >= 20000 || quality.label.localizedCaseInsensitiveContains("4k") { return "4K" }
-        return quality.rank >= 7200 ? "HD" : nil
+        guard let rank = controller.quality?.rank else { return nil }
+        return rank >= 21600 ? "4K" : rank >= 14400 ? "2K" : rank >= 7200 ? "HD" : nil
     }
 }
 
