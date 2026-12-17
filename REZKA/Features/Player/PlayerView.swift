@@ -173,12 +173,12 @@ struct PlayerView: View {
                 )
                 // Clicks between the buttons stay with the bar instead of pausing the video.
                 .background(Color.black.opacity(0.001).onTapGesture {})
-                .onHover { chrome.isPointerOverControls = $0 }
+                .onHover { chrome.isPointerOverBar = $0 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
 
                 if let panel = chrome.panel {
                     PlayerPanelView(panel: panel, controller: controller, chrome: chrome, look: look)
-                        .onHover { chrome.isPointerOverControls = $0 }
+                        .onHover { chrome.isPointerOverPanel = $0 }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .padding(.trailing, 18)
                         .padding(.top, 64)

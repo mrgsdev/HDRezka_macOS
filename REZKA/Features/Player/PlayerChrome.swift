@@ -85,6 +85,8 @@ final class PlayerChrome {
         didSet {
             guard panel != oldValue else { return }
             highlight = nil
+            // A panel taken away under the pointer never hears it leave.
+            isPointerOverPanel = false
             poke()
         }
     }
@@ -99,7 +101,10 @@ final class PlayerChrome {
         }
     }
     var isScrubbing: Bool { scrubFraction != nil }
-    var isPointerOverControls = false
+    /// The pointer is over the bottom bar, or over the open panel. Two flags, as the pointer goes from
+    /// one to the other and the two hear about it in either order.
+    var isPointerOverBar = false
+    var isPointerOverPanel = false
     var hasKeyboardFocus = false
     /// The time-left menu or another menu is open.
     var openMenus = 0 {
@@ -110,27 +115,38 @@ final class PlayerChrome {
     /// Something the window knows keeps the controls up, such as the pointer over the title bar.
     @ObservationIgnored var holdsControls: () -> Bool = { false }
     @ObservationIgnored private var hideTask: Task<Void, Never>?
+    /// The last mouse move, key or pause.
+    @ObservationIgnored private var lastActivity = ContinuousClock.now
 
     static let idleDelay: Duration = .seconds(3)
 
     /// The mouse moved, a key was pressed or playback paused: shows the controls and starts the count
-    /// again.
+    /// again. Called for every mouse move, so it only notes the time; one task waits out the count.
     func poke() {
+        lastActivity = .now
         if !isVisible { isVisible = true }
-        hideTask?.cancel()
+        guard hideTask == nil else { return }
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.idleDelay)
-            guard !Task.isCancelled else { return }
-            self?.hideIfIdle()
+            while let self, !Task.isCancelled {
+                let deadline = self.lastActivity + Self.idleDelay
+                guard ContinuousClock.now >= deadline else {
+                    try? await Task.sleep(until: deadline)
+                    continue
+                }
+                if self.canHide {
+                    self.isVisible = false
+                    self.hideTask = nil
+                    return
+                }
+                // Paused or otherwise busy: it looks again later rather than waiting for the mouse.
+                self.lastActivity = .now
+            }
         }
     }
 
-    /// Paused or otherwise busy, it looks again later rather than waiting for the mouse.
-    private func hideIfIdle() {
-        guard isPlaying(), panel == nil, !isScrubbing, !isPointerOverControls, !hasKeyboardFocus, openMenus == 0,
-              !holdsControls(), !NSWorkspace.shared.isVoiceOverEnabled
-        else { return poke() }
-        isVisible = false
+    private var canHide: Bool {
+        isPlaying() && panel == nil && !isScrubbing && !isPointerOverBar && !isPointerOverPanel && !hasKeyboardFocus
+            && openMenus == 0 && !holdsControls() && !NSWorkspace.shared.isVoiceOverEnabled
     }
 
     func stop() {
