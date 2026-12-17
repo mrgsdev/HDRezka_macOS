@@ -340,7 +340,7 @@ private struct PulseSymbol: View {
 }
 
 /// «−30 с» at the left edge for a run of ← presses, «+30 с» at the right for →.
-private struct SeekHint: View {
+struct SeekHint: View {
     let seconds: Double
     let look: PlayerLook
 
@@ -388,7 +388,7 @@ private struct PlayingElsewhereNote<Action: View>: View {
 
 /// Shown while the video waits for data: before it starts, after a jump to a part not loaded yet,
 /// and while a frozen picture loads again.
-private struct LoadingBadge: View {
+struct LoadingBadge: View {
     enum Kind {
         case starting, buffering, recovering
     }
@@ -433,7 +433,7 @@ private struct LoadingBadge: View {
 }
 
 /// Over the video once reloads stopped helping: why, and what to try. Stays until closed.
-private struct RecoveryNote: View {
+struct RecoveryNote: View {
     let onClose: () -> Void
 
     var body: some View {

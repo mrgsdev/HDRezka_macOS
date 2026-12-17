@@ -8177,6 +8177,106 @@
           }
         }
       }
+    },
+    "Свой": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom"
+          }
+        }
+      }
+    },
+    "Системный": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        }
+      }
+    },
+    "Кнопки, полоса перемотки и панели в стиле выбранного дизайна": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buttons, seek bar and panels in the chosen design"
+          }
+        }
+      }
+    },
+    "Озвучка, субтитры, качество и скорость в панелях над кнопками": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dub, subtitles, quality and speed in panels above the buttons"
+          }
+        }
+      }
+    },
+    "Подсказка со временем над полосой и все загруженные куски видео": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time over the seek bar, and every loaded stretch of the video"
+          }
+        }
+      }
+    },
+    "Кнопка «Изменить масштаб», а щелчок по видео ставит его на паузу": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Change Scale button, and a click on the video pauses it"
+          }
+        }
+      }
+    },
+    "Плеер macOS, как в QuickTime: системная панель внизу окна": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The macOS player, as in QuickTime: the system controls at the bottom"
+          }
+        }
+      }
+    },
+    "Качество, скорость, озвучка, субтитры и время до конца в панели окна": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality, speed, dub, subtitles and time left in the window’s toolbar"
+          }
+        }
+      }
+    },
+    "Картинка в картинке, AirPlay и громкость системными кнопками": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture in Picture, AirPlay and volume with the system buttons"
+          }
+        }
+      }
+    },
+    "Выбор действует со следующего видео, открытые окна плеера останутся как есть. Прогресс, озвучка, меню «Воспроизведение» и горячие клавиши работают в обоих.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The choice applies from the next video; player windows already open stay as they are. Progress, the dub, the Playback menu and the shortcuts work in both."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

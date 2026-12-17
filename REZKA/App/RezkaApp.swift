@@ -25,7 +25,7 @@ struct RezkaApp: App {
         // The widget's links open a title here; with the window closed, they bring it back.
         .handlesExternalEvents(matching: [AppLink.scheme])
 
-        WindowGroup("Плеер", id: "player", for: PlaybackRequest.self) { $request in
+        WindowGroup("Плеер", id: PlayerStyle.custom.windowID, for: PlaybackRequest.self) { $request in
             if let request {
                 PlayerView(request: request)
                     .environment(AuthSession.shared)
@@ -41,6 +41,20 @@ struct RezkaApp: App {
         // Otherwise macOS reopens the last player window at launch and it starts playing by itself.
         .restorationBehavior(.disabled)
         // A widget link must not open an empty player window.
+        .handlesExternalEvents(matching: [])
+
+        // The system player, for Settings → Плеер → «Системный»: with the title bar and toolbar that
+        // the app's own controls draw without.
+        WindowGroup("Плеер", id: PlayerStyle.system.windowID, for: PlaybackRequest.self) { $request in
+            if let request {
+                SystemPlayerView(request: request)
+                    .environment(AuthSession.shared)
+                    .ecoStill()
+                    .preferredColorScheme(.dark)
+            }
+        }
+        .defaultSize(width: 1280, height: 760)
+        .restorationBehavior(.disabled)
         .handlesExternalEvents(matching: [])
 
         Window("Обновление REZKA", id: "update") {
@@ -104,7 +118,8 @@ struct RootView: View {
             }
         }
         .onAppear {
-            PlayerPresenter.open = { openWindow(id: "player", value: $0) }
+            // The player picked in Settings, read for every video: a change needs no relaunch.
+            PlayerPresenter.open = { openWindow(id: PlayerStyle.current.windowID, value: $0) }
         }
         .task {
             AchievementTracker.shared.start()

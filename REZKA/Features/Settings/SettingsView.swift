@@ -10,6 +10,9 @@ struct SettingsView: View {
             Tab("Оформление", systemImage: "paintpalette") {
                 AppearanceSettingsView()
             }
+            Tab("Плеер", systemImage: "play.rectangle") {
+                PlayerSettingsView()
+            }
             Tab("Боковое меню", systemImage: "sidebar.left") {
                 SidebarSettingsView()
             }
@@ -20,7 +23,7 @@ struct SettingsView: View {
     }
 }
 
-/// Settings → Основные: account, mirror, playback, storage, about.
+/// Settings → Основные: account, mirror, storage, about. Playback is under Плеер.
 struct GeneralSettingsView: View {
     @Environment(AuthSession.self) private var auth
     @Environment(\.openWindow) private var openWindow
@@ -29,10 +32,8 @@ struct GeneralSettingsView: View {
     @State private var mirrorStatus: String?
     @State private var foundMirrors: [URL] = []
     @State private var isSearchingMirrors = false
-    @State private var quality = QualityPreference.current
     @State private var confirmLogout = false
     @State private var cacheSize = URLCache.shared.currentDiskUsage
-    @AppStorage(FrozenVideoRecovery.key) private var recoversFrozenVideo = false
 
     static let mirrorHint = String(localized: "Напишите на mirror@hdrezka.org, чтобы узнать актуальное зеркало, и введите его сюда.")
 
@@ -82,19 +83,6 @@ struct GeneralSettingsView: View {
                 Text("Зеркало сайта")
             } footer: {
                 Text(mirrorStatus ?? String(localized: "\(Self.mirrorHint) Сессия перенесётся на новое зеркало."))
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Picker("Качество по умолчанию", selection: $quality) {
-                    ForEach(QualityPreference.options, id: \.self) { Text(LocalizedStringKey($0)).tag($0) }
-                }
-                .onChange(of: quality) { _, value in QualityPreference.current = value }
-                Toggle("Восстанавливать застывшее видео", isOn: $recoversFrozenVideo)
-            } header: {
-                Text("Воспроизведение")
-            } footer: {
-                Text("Бывает, сервер не отдаёт часть видео: картинка застывает, а звук идёт дальше. Тогда плеер сам загрузит это место заново, в том же окне, со скоростью, озвучкой и субтитрами.")
                     .foregroundStyle(.secondary)
             }
 

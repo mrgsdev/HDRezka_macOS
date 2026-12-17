@@ -97,6 +97,8 @@ final class PlayerController {
     @ObservationIgnored private var waitingObservation: NSKeyValueObservation?
     @ObservationIgnored private var speedObservation: NSKeyValueObservation?
     @ObservationIgnored private var airPlayObservation: NSKeyValueObservation?
+    @ObservationIgnored private var volumeObservation: NSKeyValueObservation?
+    @ObservationIgnored private var mutedObservation: NSKeyValueObservation?
     @ObservationIgnored private var bufferingTask: Task<Void, Never>?
     /// Moves «закончится в» on while paused, when the time observer is quiet.
     @ObservationIgnored private var clockTask: Task<Void, Never>?
@@ -178,6 +180,26 @@ final class PlayerController {
             let active = player.isExternalPlaybackActive
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.isAirPlayActive = active }
+            }
+        }
+        // The system player's own slider and mute button set these straight on the player: they are
+        // kept and remembered all the same.
+        volumeObservation = player.observe(\.volume, options: [.new]) { [weak self] player, _ in
+            let volume = player.volume
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, !self.isTornDown, volume != self.volume else { return }
+                    self.setVolume(volume)
+                }
+            }
+        }
+        mutedObservation = player.observe(\.isMuted, options: [.new]) { [weak self] player, _ in
+            let muted = player.isMuted
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, !self.isTornDown, muted != self.isMuted else { return }
+                    self.setMuted(muted)
+                }
             }
         }
         clockTask = Task { [weak self] in
@@ -876,6 +898,8 @@ final class PlayerController {
         waitingObservation = nil
         speedObservation = nil
         airPlayObservation = nil
+        volumeObservation = nil
+        mutedObservation = nil
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         timeObserver = nil
