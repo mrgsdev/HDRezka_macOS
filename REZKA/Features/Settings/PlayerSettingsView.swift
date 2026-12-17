@@ -13,7 +13,11 @@ struct PlayerSettingsView: View {
                     ForEach(PlayerStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: style) { _, value in PlayerStyle.current = value }
+                .onChange(of: style) { _, value in
+                    PlayerStyle.current = value
+                    // The way back to the system player is found: the note about it has nothing to add.
+                    PlayerIntro.markDone()
+                }
 
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(style.highlights, id: \.self) { point in

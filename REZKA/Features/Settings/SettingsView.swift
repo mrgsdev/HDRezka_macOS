@@ -1,22 +1,37 @@
 import SwiftUI
 
+/// The tabs of Settings. The one open is kept, so the window comes back where it was left, and the
+/// player can open it straight at «Плеер».
+enum SettingsTab: String {
+    case general, appearance, player, sidebar, parental
+
+    static let key = "settingsTab"
+
+    /// Opens at `tab` next time, or switches to it in a window already open.
+    static func select(_ tab: SettingsTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: key)
+    }
+}
+
 /// The app's Settings window (⌘,), in tabs so that none of them runs long.
 struct SettingsView: View {
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
+
     var body: some View {
-        TabView {
-            Tab("Основные", systemImage: "gearshape") {
+        TabView(selection: $tab) {
+            Tab("Основные", systemImage: "gearshape", value: .general) {
                 GeneralSettingsView()
             }
-            Tab("Оформление", systemImage: "paintpalette") {
+            Tab("Оформление", systemImage: "paintpalette", value: .appearance) {
                 AppearanceSettingsView()
             }
-            Tab("Плеер", systemImage: "play.rectangle") {
+            Tab("Плеер", systemImage: "play.rectangle", value: .player) {
                 PlayerSettingsView()
             }
-            Tab("Боковое меню", systemImage: "sidebar.left") {
+            Tab("Боковое меню", systemImage: "sidebar.left", value: .sidebar) {
                 SidebarSettingsView()
             }
-            Tab("Детский режим", systemImage: "figure.and.child.holdinghands") {
+            Tab("Детский режим", systemImage: "figure.and.child.holdinghands", value: .parental) {
                 ParentalSettingsView()
             }
         }

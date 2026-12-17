@@ -8277,6 +8277,36 @@
           }
         }
       }
+    },
+    "Плеер обновился": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The player is new"
+          }
+        }
+      }
+    },
+    "Свои кнопки, панели озвучки и качества, подсказка над полосой перемотки. Если привычнее прежний плеер macOS, его можно вернуть в Настройках → Плеер.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buttons of its own, panels for the dub and quality, the time over the seek bar. If you’d rather have the macOS player as before, bring it back in Settings → Player."
+          }
+        }
+      }
+    },
+    "Открыть настройки": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

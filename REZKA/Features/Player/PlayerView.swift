@@ -14,6 +14,9 @@ struct PlayerView: View {
     /// The last click on the video paused or played it: a double click puts that back before going
     /// full screen.
     @State private var clickToggledPlayback = false
+    /// «Плеер обновился», with the first video after the update for those who knew the old player.
+    @State private var showsIntro = false
+    @Environment(\.openSettings) private var openSettings
 
     private let look = PlayerLook.current
 
@@ -95,6 +98,22 @@ struct PlayerView: View {
 
                 controls(in: proxy.size)
 
+                if showsIntro {
+                    PlayerIntroNote(look: look) {
+                        showsIntro = false
+                        controller.setPlaying(false)
+                        SettingsTab.select(.player)
+                        openSettings()
+                    } onClose: {
+                        showsIntro = false
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // Below the title over the picture.
+                    .padding(.top, 60)
+                    .padding(.horizontal, 24)
+                    .transition(.opacity)
+                }
+
                 if controller.showsRecoveryNote {
                     RecoveryNote { controller.dismissRecoveryNote() }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -125,6 +144,7 @@ struct PlayerView: View {
         .animation(.easeOut(duration: 0.2), value: controller.notice)
         .animation(.easeOut(duration: 0.2), value: session.pictureInPicture.isActive)
         .animation(.easeOut(duration: 0.2), value: controller.isAirPlayActive)
+        .animation(.easeOut(duration: 0.2), value: showsIntro)
         .animation(chrome.isVisible ? .easeOut(duration: 0.18) : .easeInOut(duration: 0.45), value: chrome.isVisible)
         .background(.black)
         .frame(minWidth: 640, minHeight: 360)
@@ -138,6 +158,11 @@ struct PlayerView: View {
             guard ParentalControl.shared.allows(postId: controller.request.postId) else { return dismiss() }
             controller.start()
             chrome.poke()
+            if PlayerIntro.isPending {
+                PlayerIntro.markDone()
+                showsIntro = true
+                AccessibilityNotification.Announcement(String(localized: "Плеер обновился")).post()
+            }
         }
         .onDisappear {
             chrome.stop()

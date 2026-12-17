@@ -7,6 +7,7 @@ struct RezkaApp: App {
         DesignVersion.applyAccent()
         URLCache.shared = URLCache(memoryCapacity: 80 * 1024 * 1024, diskCapacity: 400 * 1024 * 1024)
         AppearancePreference.current.apply()
+        PlayerIntro.prepare()
     }
 
     var body: some Scene {

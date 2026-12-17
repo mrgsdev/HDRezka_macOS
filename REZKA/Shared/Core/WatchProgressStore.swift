@@ -35,6 +35,9 @@ final class WatchProgressStore {
         }
     }
 
+    /// Nothing has been played yet, as far back as positions are kept.
+    var isEmpty: Bool { entries.isEmpty }
+
     /// The most recently played episode (or the movie itself) of a title.
     func last(postId: String) -> Entry? {
         entries.values.filter { $0.postId == postId }.max { $0.updatedAt < $1.updatedAt }
