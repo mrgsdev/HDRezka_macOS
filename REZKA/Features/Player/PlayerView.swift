@@ -35,6 +35,7 @@ struct PlayerView: View {
                 PlayerSurface(
                     session: session,
                     controlsVisible: chrome.isVisible,
+                    fillsWindow: session.fillsWindow,
                     onKey: handle,
                     onClick: clickVideo,
                     onDoubleClick: doubleClickVideo
@@ -44,8 +45,9 @@ struct PlayerView: View {
                 if let still = controller.recoveryStill {
                     Image(decorative: still, scale: 1)
                         .resizable()
-                        .aspectRatio(contentMode: .fit)
+                        .aspectRatio(contentMode: session.fillsWindow ? .fill : .fit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
                         .background(.black)
                         .allowsHitTesting(false)
                         .transition(.opacity)
@@ -79,7 +81,7 @@ struct PlayerView: View {
                         .transition(.opacity)
                 }
 
-                controls
+                controls(in: proxy.size)
 
                 if controller.showsRecoveryNote {
                     RecoveryNote { controller.dismissRecoveryNote() }
@@ -145,7 +147,7 @@ struct PlayerView: View {
     /// the title, the bottom bar and the open panel. All of it goes together after three seconds
     /// without the mouse moving.
     @ViewBuilder
-    private var controls: some View {
+    private func controls(in size: CGSize) -> some View {
         if chrome.isVisible {
             ZStack {
                 VStack(spacing: 0) {
@@ -165,6 +167,7 @@ struct PlayerView: View {
                     session: session,
                     look: look,
                     focus: $focusedControl,
+                    showsScaleButton: session.fillsWindow || hasBars(in: size),
                     onTogglePlay: { togglePlay(pulsing: false) },
                     onTogglePanel: togglePanel
                 )
@@ -209,6 +212,14 @@ struct PlayerView: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    /// The picture's shape differs from the window's, so it shows between black bars: at the top and
+    /// bottom for a wide film in a taller window, at the sides for a narrow one.
+    private func hasBars(in size: CGSize) -> Bool {
+        let video = controller.videoSize
+        guard video.width > 0, video.height > 0, size.width > 0, size.height > 0 else { return false }
+        return abs((size.width / size.height) / (video.width / video.height) - 1) > 0.02
     }
 
     // MARK: Actions
@@ -275,6 +286,8 @@ struct PlayerView: View {
             controller.setMuted(!controller.isMuted)
         case .fullScreen:
             session.toggleFullScreen()
+        case .scale:
+            session.toggleScale()
         case .escape:
             guard session.isFullScreen else { return false }
             session.toggleFullScreen()

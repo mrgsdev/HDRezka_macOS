@@ -8088,22 +8088,82 @@
         }
       }
     },
-    "Во весь экран и обратно": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full screen and back"
-          }
-        }
-      }
-    },
     "Закрыть панель, выйти из полного экрана": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Close a panel, exit full screen"
+          }
+        }
+      }
+    },
+    "Изменить масштаб": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Scale"
+          }
+        }
+      }
+    },
+    "Изменить масштаб: убрать чёрные полосы (Z)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Scale: Remove the Black Bars (Z)"
+          }
+        }
+      }
+    },
+    "Изменить масштаб: показать кадр целиком (Z)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Scale: Show the Whole Picture (Z)"
+          }
+        }
+      }
+    },
+    "Без полос": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No bars"
+          }
+        }
+      }
+    },
+    "Кадр целиком": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole picture"
+          }
+        }
+      }
+    },
+    "Во весь экран и обратно, или ⌃⌘F": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full screen and back, or ⌃⌘F"
+          }
+        }
+      }
+    },
+    "Масштаб: без полос или кадр целиком": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scale: no bars or the whole picture"
           }
         }
       }

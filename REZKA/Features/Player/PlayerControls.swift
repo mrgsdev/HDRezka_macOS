@@ -3,7 +3,7 @@ import SwiftUI
 /// The controls a keyboard can focus, to tell Space meant for a focused button from Space meant for
 /// the video.
 enum PlayerControl: Hashable {
-    case playPause, back, forward, mute, volume, timeLeft, remaining, next, audio, settings, pictureInPicture, fullScreen
+    case playPause, back, forward, mute, volume, timeLeft, remaining, next, audio, settings, pictureInPicture, scale, fullScreen
 }
 
 // MARK: - Top
@@ -37,12 +37,14 @@ struct PlayerTopBar: View {
 // MARK: - Bottom
 
 /// The seek bar with the times at its ends, and under it the buttons: playback and sound on the left,
-/// the time left in the middle, the next episode, the panels, AirPlay, picture in picture and full
-/// screen on the right.
+/// the time left in the middle, the next episode, the panels, AirPlay, picture in picture, the scale
+/// and full screen on the right.
 struct PlayerBottomBar: View {
     let session: PlayerSession
     let look: PlayerLook
     var focus: FocusState<PlayerControl?>.Binding
+    /// The picture shows between black bars, or fills the window already.
+    let showsScaleButton: Bool
     let onTogglePlay: () -> Void
     let onTogglePanel: (PlayerPanel) -> Void
 
@@ -188,6 +190,18 @@ struct PlayerBottomBar: View {
             .disabled(!pip.isPossible && !pip.isActive)
             .help((pip.isActive ? "Вернуть видео в окно" : "Картинка в картинке") as LocalizedStringKey)
             .accessibilityLabel((pip.isActive ? "Вернуть видео в окно" : "Картинка в картинке") as LocalizedStringKey)
+
+            if showsScaleButton {
+                Button { session.toggleScale() } label: {
+                    Image(systemName: session.fillsWindow ? "rectangle.arrowtriangle.2.inward" : "rectangle.arrowtriangle.2.outward")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .buttonStyle(PlayerIconButtonStyle(look: look))
+                .focused(focus, equals: .scale)
+                .help((session.fillsWindow ? "Изменить масштаб: показать кадр целиком (Z)" : "Изменить масштаб: убрать чёрные полосы (Z)") as LocalizedStringKey)
+                .accessibilityLabel("Изменить масштаб")
+                .accessibilityValue((session.fillsWindow ? "Без полос" : "Кадр целиком") as LocalizedStringKey)
+            }
 
             Button { session.toggleFullScreen() } label: {
                 Image(systemName: session.isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")

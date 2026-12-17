@@ -80,6 +80,9 @@ struct PlayerCommands: Commands {
 
             Divider()
 
+            Button("Изменить масштаб") { session?.toggleScale() }
+                .disabled(session == nil)
+
             let pip = session?.pictureInPicture
             Button((pip?.isActive == true ? "Вернуть видео в окно" : "Картинка в картинке") as LocalizedStringKey) { pip?.toggle() }
                 .disabled(pip == nil || (pip?.isPossible == false && pip?.isActive == false))

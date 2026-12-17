@@ -61,6 +61,9 @@ final class PlayerController {
     private(set) var notice: String?
     /// The video plays on a TV through AirPlay.
     private(set) var isAirPlayActive = false
+    /// The picture's size, for its shape: the scale button shows only where it would take bars
+    /// away. Zero until the video is ready.
+    private(set) var videoSize: CGSize = .zero
 
     struct TimeLeft: Equatable {
         /// Real minutes left, rounded up: the last seconds still show one minute.
@@ -90,6 +93,7 @@ final class PlayerController {
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var loadedObservation: NSKeyValueObservation?
+    @ObservationIgnored private var sizeObservation: NSKeyValueObservation?
     @ObservationIgnored private var waitingObservation: NSKeyValueObservation?
     @ObservationIgnored private var speedObservation: NSKeyValueObservation?
     @ObservationIgnored private var airPlayObservation: NSKeyValueObservation?
@@ -280,6 +284,16 @@ final class PlayerController {
         loadedObservation = item.observe(\.loadedTimeRanges, options: [.new]) { [weak self] _, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.updateLoaded() }
+            }
+        }
+        sizeObservation = item.observe(\.presentationSize, options: [.new]) { [weak self] item, _ in
+            let size = item.presentationSize
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // A new item starts at zero; the last known shape stays until it has its own.
+                    guard let self, size.width > 0, size.height > 0, size != self.videoSize else { return }
+                    self.videoSize = size
+                }
             }
         }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
@@ -850,6 +864,7 @@ final class PlayerController {
         endObserver = nil
         statusObservation = nil
         loadedObservation = nil
+        sizeObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
     }

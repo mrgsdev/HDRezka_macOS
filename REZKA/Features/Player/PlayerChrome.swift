@@ -11,6 +11,9 @@ final class PlayerSession {
     let pictureInPicture = PictureInPictureModel()
     /// Whether the window fills the screen; the full-screen button and Esc follow it.
     var isFullScreen = false
+    /// The picture fills the window, its edges cut off, rather than showing whole between black
+    /// bars: the system player's scale button. Kept for the window, as there.
+    var fillsWindow = false
     /// Set by the video view once it is in a window.
     @ObservationIgnored weak var window: NSWindow?
 
@@ -21,6 +24,10 @@ final class PlayerSession {
 
     func toggleFullScreen() {
         window?.toggleFullScreen(nil)
+    }
+
+    func toggleScale() {
+        fillsWindow.toggle()
     }
 }
 
@@ -41,7 +48,7 @@ struct PanelSpot: Equatable {
 /// The keys the player answers itself, by where they are on the keyboard rather than by the letter,
 /// so F and M work in the Russian layout too.
 enum PlayerKey {
-    case space, playPause, left, right, back, forward, up, down, mute, fullScreen, escape, enter
+    case space, playPause, left, right, back, forward, up, down, mute, fullScreen, scale, escape, enter
 
     init?(_ event: NSEvent) {
         guard event.type == .keyDown,
@@ -58,6 +65,7 @@ enum PlayerKey {
         case 125: self = .down
         case 46: self = .mute // M
         case 3: self = .fullScreen // F
+        case 6: self = .scale // Z
         case 53: self = .escape
         case 36, 76: self = .enter
         default: return nil

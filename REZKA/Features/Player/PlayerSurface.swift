@@ -8,6 +8,8 @@ struct PlayerSurface: NSViewRepresentable {
     let session: PlayerSession
     /// Whether the controls are up: the title bar and the pointer follow.
     let controlsVisible: Bool
+    /// The picture fills the window rather than showing whole between black bars.
+    let fillsWindow: Bool
     /// Returns whether the key was used; an unused one goes on to the focused control or the window.
     let onKey: (PlayerKey) -> Bool
     let onClick: () -> Void
@@ -27,6 +29,7 @@ struct PlayerSurface: NSViewRepresentable {
         if view.player !== session.controller.player { view.player = session.controller.player }
         configure(view)
         view.setControlsVisible(controlsVisible)
+        view.setFillsWindow(fillsWindow)
     }
 
     private func configure(_ view: PlayerVideoView) {
@@ -198,6 +201,19 @@ final class PlayerVideoView: NSView {
         if !visible, let window, window.isKeyWindow,
            NSRect(origin: .zero, size: window.frame.size).contains(window.mouseLocationOutsideOfEventStream) {
             NSCursor.setHiddenUntilMouseMoves(true)
+        }
+    }
+
+    /// Fills the window with the picture, cutting its edges, or fits it whole between black bars.
+    /// The picture grows or shrinks into place, except in «Эко» and «Минимум» and with less motion.
+    func setFillsWindow(_ fills: Bool) {
+        let gravity: AVLayerVideoGravity = fills ? .resizeAspectFill : .resizeAspect
+        guard playerLayer.videoGravity != gravity else { return }
+        let animates = window != nil && !DesignVersion.isStill && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animates ? 0.3 : 0
+            context.allowsImplicitAnimation = animates
+            playerLayer.videoGravity = gravity
         }
     }
 
