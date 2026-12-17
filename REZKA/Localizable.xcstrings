@@ -8167,6 +8167,16 @@
           }
         }
       }
+    },
+    "Видео показывается через AirPlay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is playing over AirPlay"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

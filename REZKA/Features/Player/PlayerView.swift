@@ -54,8 +54,20 @@ struct PlayerView: View {
                 }
 
                 if session.pictureInPicture.isActive {
-                    PictureInPictureNote(look: look) { session.pictureInPicture.toggle() }
-                        .transition(.opacity)
+                    PlayingElsewhereNote(symbol: "pip", title: "Видео в режиме «Картинка в картинке»", look: look) {
+                        Button { session.pictureInPicture.toggle() } label: {
+                            Label("Вернуть в окно", systemImage: "pip.exit")
+                        }
+                        .buttonStyle(PlayerPillButtonStyle(look: look))
+                    }
+                    .transition(.opacity)
+                } else if controller.isAirPlayActive {
+                    // The picture goes to the TV and the window has none of it.
+                    PlayingElsewhereNote(symbol: "airplayvideo", title: "Видео показывается через AirPlay", look: look) {
+                        EmptyView()
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 }
 
                 subtitles(in: proxy.size)
@@ -112,6 +124,7 @@ struct PlayerView: View {
         .animation(.easeOut(duration: 0.2), value: controller.showsRecoveryNote)
         .animation(.easeOut(duration: 0.2), value: controller.notice)
         .animation(.easeOut(duration: 0.2), value: session.pictureInPicture.isActive)
+        .animation(.easeOut(duration: 0.2), value: controller.isAirPlayActive)
         .animation(chrome.isVisible ? .easeOut(duration: 0.18) : .easeInOut(duration: 0.45), value: chrome.isVisible)
         .background(.black)
         .frame(minWidth: 640, minHeight: 360)
@@ -349,24 +362,24 @@ private struct SeekHint: View {
     }
 }
 
-/// In the window while the video floats in picture in picture.
-private struct PictureInPictureNote: View {
+/// In the window while the video plays somewhere else: floating in picture in picture, or on a TV
+/// through AirPlay.
+private struct PlayingElsewhereNote<Action: View>: View {
+    let symbol: String
+    let title: LocalizedStringKey
     let look: PlayerLook
-    let onReturn: () -> Void
+    @ViewBuilder let action: Action
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "pip")
+            Image(systemName: symbol)
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(.white.opacity(0.6))
                 .accessibilityHidden(true)
-            Text("Видео в режиме «Картинка в картинке»")
+            Text(title)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.white)
-            Button(action: onReturn) {
-                Label("Вернуть в окно", systemImage: "pip.exit")
-            }
-            .buttonStyle(PlayerPillButtonStyle(look: look))
+            action
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black)
