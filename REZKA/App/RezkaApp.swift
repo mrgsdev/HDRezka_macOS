@@ -200,6 +200,7 @@ struct AppCommands: Commands {
             }
             Button("Горячие клавиши") { openWindow(id: "shortcuts") }
                 .keyboardShortcut("/")
+            Button("Написать автору…") { NSWorkspace.shared.open(AuthorContact.telegram) }
             Divider()
             Button("Отказ от ответственности и лицензии") { openWindow(id: "legal") }
         }
@@ -263,7 +264,7 @@ enum AboutPanel {
     static func show() {
         let mirror = Mirror.current.host() ?? Mirror.current.absoluteString
         let credits = NSAttributedString(
-            string: String(localized: "Неофициальный клиент HDrezka для Mac\nЗеркало: \(mirror)\nРазработчик: github.com/mrgsdev"),
+            string: String(localized: "Неофициальный клиент HDrezka для Mac\nЗеркало: \(mirror)\nРазработчик: github.com/mrgsdev\nНаписать автору: \(AuthorContact.telegramTitle)"),
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
                 .foregroundColor: NSColor.secondaryLabelColor,
