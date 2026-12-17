@@ -11,6 +11,7 @@ struct DetailsView: View {
     @State private var newFolderName = ""
     /// The score a star click asks to confirm: a vote can't be changed later.
     @State private var pendingRating: Int?
+    @AppStorage(CommentWriting.key) private var writesComments = false
 
     init(item: MediaItem) {
         self.item = item
@@ -111,8 +112,9 @@ struct DetailsView: View {
                         MediaRow(title: "Смотрите также", items: details.related)
                     }
 
-                    // Reviews may hold anything; kid mode leaves them out.
-                    if details.commentsCount > 0 || !model.comments.isEmpty, !ParentalControl.shared.isOn {
+                    // Reviews may hold anything; kid mode leaves them out. With writing on, the section shows with
+                    // no reviews too, for the first one.
+                    if details.commentsCount > 0 || !model.comments.isEmpty || writesComments, !ParentalControl.shared.isOn {
                         CommentsSection(model: model, total: details.commentsCount)
                     }
                 }
@@ -526,7 +528,7 @@ extension DetailsView {
                 }
 
                 // Reviews may hold anything; kid mode leaves them out.
-                if details.commentsCount > 0 || !model.comments.isEmpty, !ParentalControl.shared.isOn {
+                if details.commentsCount > 0 || !model.comments.isEmpty || writesComments, !ParentalControl.shared.isOn {
                     CommentsSection(model: model, total: details.commentsCount)
                 }
             }

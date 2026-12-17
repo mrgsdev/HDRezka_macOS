@@ -777,14 +777,74 @@ struct CommentsSection: View {
     let model: DetailsModel
     let total: Int
 
+    @AppStorage(CommentWriting.key) private var writesComments = false
     @State private var revealedSpoilers: Set<String> = []
+    /// The reply or the change open under a review; one at a time.
+    @State private var openComposer: CommentComposer.Mode?
+    /// The account's own review «Удалить» asks about.
+    @State private var pendingDelete: Comment?
 
-    @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassicLayout {
-            classicBody
+        Group {
+            if DesignVersion.isClassicLayout {
+                classicBody
+            } else {
+                cinemaBody
+            }
+        }
+        .confirmationDialog(
+            "Удалить отзыв?",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            presenting: pendingDelete
+        ) { comment in
+            Button("Удалить", role: .destructive) {
+                Task { await model.deleteComment(comment) }
+            }
+        } message: { _ in
+            Text("Отзыв пропадёт с сайта. Это не отменить.")
+        }
+        // Writing turned off in Settings meanwhile: nothing stays open.
+        .onChange(of: writesComments) { _, on in
+            if !on { openComposer = nil }
+        }
+    }
+
+    private func toggleSpoiler(_ comment: Comment) {
+        if revealedSpoilers.contains(comment.id) {
+            revealedSpoilers.remove(comment.id)
         } else {
-            cinemaBody
+            revealedSpoilers.insert(comment.id)
+        }
+    }
+
+    /// «Ответить», and «Изменить» and «Удалить» where the site offers them, while writing is on.
+    private func actions(for comment: Comment) -> CommentActions? {
+        guard writesComments else { return nil }
+        return CommentActions(
+            isDeleting: model.deletingComments.contains(comment.id),
+            reply: { toggleComposer(.reply(comment.id)) },
+            edit: comment.isOwn && comment.editArea != nil ? { toggleComposer(.edit(comment.id)) } : nil,
+            delete: comment.isOwn && comment.deleteHash != nil ? { pendingDelete = comment } : nil
+        )
+    }
+
+    private func toggleComposer(_ mode: CommentComposer.Mode) {
+        withAnimation(Motion.hover) {
+            openComposer = openComposer == mode ? nil : mode
+        }
+    }
+
+    /// The reply under the review it answers, a step further in; the change in the review's place.
+    @ViewBuilder
+    private func inlineComposer(for comment: Comment) -> some View {
+        if writesComments, let mode = openComposer, mode == .reply(comment.id) || mode == .edit(comment.id) {
+            let depth = mode == .reply(comment.id) ? comment.depth + 1 : comment.depth
+            CommentComposer(model: model, mode: mode, comment: comment) {
+                withAnimation(Motion.hover) { openComposer = nil }
+            }
+            .id(mode)
+            .padding(.leading, CGFloat(min(depth, 4)) * 36)
+            .transition(.opacity)
         }
     }
 
@@ -797,21 +857,21 @@ struct CommentsSection: View {
                     .foregroundStyle(.secondary)
             }
 
+            if writesComments {
+                CommentComposer(model: model, mode: .new)
+            }
+
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(model.comments) { comment in
                     CommentCard(
                         comment: comment,
                         isRevealed: revealedSpoilers.contains(comment.id),
                         isLiking: model.likingComments.contains(comment.id),
-                        toggleSpoiler: {
-                            if revealedSpoilers.contains(comment.id) {
-                                revealedSpoilers.remove(comment.id)
-                            } else {
-                                revealedSpoilers.insert(comment.id)
-                            }
-                        },
-                        toggleLike: { Task { await model.toggleLike(comment) } }
+                        toggleSpoiler: { toggleSpoiler(comment) },
+                        toggleLike: { Task { await model.toggleLike(comment) } },
+                        actions: actions(for: comment)
                     )
+                    inlineComposer(for: comment)
                 }
             }
 
@@ -844,21 +904,21 @@ struct CommentsSection: View {
             Text("Отзывы (\(max(total, model.comments.count)))")
                 .font(.title2.bold())
 
+            if writesComments {
+                CommentComposer(model: model, mode: .new)
+            }
+
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(model.comments) { comment in
                     ClassicCommentCard(
                         comment: comment,
                         isRevealed: revealedSpoilers.contains(comment.id),
                         isLiking: model.likingComments.contains(comment.id),
-                        toggleSpoiler: {
-                            if revealedSpoilers.contains(comment.id) {
-                                revealedSpoilers.remove(comment.id)
-                            } else {
-                                revealedSpoilers.insert(comment.id)
-                            }
-                        },
-                        toggleLike: { Task { await model.toggleLike(comment) } }
+                        toggleSpoiler: { toggleSpoiler(comment) },
+                        toggleLike: { Task { await model.toggleLike(comment) } },
+                        actions: actions(for: comment)
                     )
+                    inlineComposer(for: comment)
                 }
             }
 
@@ -890,6 +950,7 @@ private struct CommentCard: View {
     let isLiking: Bool
     let toggleSpoiler: () -> Void
     let toggleLike: () -> Void
+    var actions: CommentActions?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -921,6 +982,9 @@ private struct CommentCard: View {
                     .buttonStyle(.plain)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.orange)
+            }
+            if let actions {
+                actions
             }
         }
         .padding(16)
@@ -1178,6 +1242,7 @@ private struct ClassicCommentCard: View {
     let isLiking: Bool
     let toggleSpoiler: () -> Void
     let toggleLike: () -> Void
+    var actions: CommentActions?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1203,6 +1268,9 @@ private struct ClassicCommentCard: View {
                 Button(isRevealed ? "Скрыть спойлер" : "Показать спойлер", action: toggleSpoiler)
                     .buttonStyle(.link)
                     .foregroundStyle(.orange)
+            }
+            if let actions {
+                actions
             }
         }
         .padding(16)

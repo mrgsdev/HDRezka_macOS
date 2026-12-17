@@ -310,7 +310,11 @@ enum RezkaParser {
                 .trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty,
             siteRating: try siteRating(in: doc),
             dubPopularity: try dubPopularity(in: doc),
-            hasTrailer: try !doc.select(".b-sidelinks__link.show-trailer").isEmpty()
+            hasTrailer: try !doc.select(".b-sidelinks__link.show-trailer").isEmpty(),
+            commentForm: CommentFormFields(
+                hasAdb: try doc.select("#has_adb").first()?.val().nonEmpty ?? "1",
+                typeId: try doc.select("#type_id").first()?.val().nonEmpty ?? "0"
+            )
         )
     }
 
@@ -403,9 +407,54 @@ enum RezkaParser {
                 likes: Int(try like?.attr("data-likes_num") ?? "") ?? 0,
                 isLiked: like?.hasClass("disabled") ?? false,
                 canLike: like.map { !$0.hasClass("self-disabled") && !$0.hasClass("guest") } ?? false,
-                depth: Int(try item.attr("data-indent")) ?? 0
+                depth: Int(try item.attr("data-indent")) ?? 0,
+                isOwn: like?.hasClass("self-disabled") ?? false,
+                deleteHash: try commentDeleteHash(in: item),
+                editArea: try commentEditArea(in: item)
             )
         }
+    }
+
+    /// The menu the site puts only under the account's own comments. The item's first `.actions` is its
+    /// comment's: its replies come after it.
+    private static func commentMenu(in item: Element) throws -> [Element] {
+        try item.select(".actions").first()?.select(".edit li a").array() ?? []
+    }
+
+    /// The quoted arguments of a link's onclick: `DeleteComments('123', 'abc')` → ["123", "abc"].
+    private static func quotedArguments(of link: Element) throws -> [String] {
+        let call = try link.attr("onclick")
+        guard let open = call.firstIndex(of: "("), let close = call[open...].firstIndex(of: ")") else { return [] }
+        return call[call.index(after: open)..<close]
+            .split(separator: ",")
+            .filter { $0.contains("'") || $0.contains("\"") }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " '\"")) }
+    }
+
+    /// The key in the onclick of «Удалить»: the quoted argument after the comment's id, or the only one.
+    private static func commentDeleteHash(in item: Element) throws -> String? {
+        guard let delete = try commentMenu(in: item).first(where: { try $0.text().contains("Удалить") }) else { return nil }
+        let hash = try quotedArguments(of: delete).last?.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        return hash?.isEmpty == false ? hash : nil
+    }
+
+    /// The area «Редактировать» opens the editor for, as in DLE's `ajax_comm_edit('123', 'ajax')`;
+    /// nil when the menu has no such item.
+    private static func commentEditArea(in item: Element) throws -> String? {
+        guard let edit = try commentMenu(in: item).first(where: {
+            let text = try $0.text()
+            let call = try $0.attr("onclick")
+            return text.contains("Редакт") || text.contains("Изменить") || call.contains("comm_edit")
+        }) else { return nil }
+        let arguments = try quotedArguments(of: edit)
+        return arguments.count > 1 ? arguments[1].nonEmpty ?? "ajax" : "ajax"
+    }
+
+    /// The comment's text with its tags, from the editor DLE's `editcomments.php` serves for it; nil
+    /// when the answer holds no editor.
+    static func commentEditorText(in html: String) throws -> String? {
+        guard let area = try SwiftSoup.parse(html).select("textarea").first() else { return nil }
+        return area.textNodes().map { $0.getWholeText() }.joined()
     }
 
     /// Whether the comments page navigator links to the page after `page`.

@@ -197,6 +197,8 @@ struct MediaDetails {
     let dubPopularity: DubPopularity?
     /// The page offers «Смотреть трейлер».
     let hasTrailer: Bool
+    /// The hidden fields of the page's comment form, sent with a comment as the site's own form does.
+    var commentForm = CommentFormFields()
 
     func info(_ title: String) -> String? {
         info.first { $0.title.hasPrefix(title) }?.value
@@ -352,8 +354,29 @@ struct Comment: Identifiable, Hashable {
     let canLike: Bool
     /// 0 for a comment on the title, 1 and more for replies.
     let depth: Int
+    /// The account's own comment.
+    var isOwn = false
+    /// The key the site's «Удалить» on the account's own comment sends; nil where it offers none.
+    var deleteHash: String?
+    /// Where the site's «Редактировать» on the account's own comment opens its editor ("ajax" on the
+    /// comments list); nil where it offers no editing.
+    var editArea: String?
 
     var hasSpoiler: Bool { parts.contains(where: \.isSpoiler) }
+}
+
+/// Hidden fields of the comment form on a title's page.
+struct CommentFormFields: Hashable {
+    var hasAdb = "1"
+    var typeId = "0"
+}
+
+/// What the site said to a new comment.
+struct CommentSendResult: Hashable {
+    /// Waits for the site's moderators before anyone sees it.
+    let isOnModeration: Bool
+    /// The site's own words about it, if any.
+    let message: String?
 }
 
 struct BookmarkFolder: Identifiable, Hashable {

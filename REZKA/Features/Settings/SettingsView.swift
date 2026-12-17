@@ -41,10 +41,11 @@ struct SettingsView: View {
     }
 }
 
-/// Settings → Основные: account, mirror, storage. Playback is under Плеер, the version and the author
-/// under О приложении.
+/// Settings → Основные: account, reviews, mirror, storage. Playback is under Плеер, the version and
+/// the author under О приложении.
 struct GeneralSettingsView: View {
     @Environment(AuthSession.self) private var auth
+    @AppStorage(CommentWriting.key) private var writesComments = false
 
     @State private var mirror = Mirror.current.absoluteString
     @State private var mirrorStatus: String?
@@ -72,6 +73,15 @@ struct GeneralSettingsView: View {
                 if auth.isLoggedIn {
                     Button("Выйти из аккаунта", role: .destructive) { confirmLogout = true }
                 }
+            }
+
+            Section {
+                Toggle("Писать отзывы", isOn: $writesComments)
+            } header: {
+                Text("Отзывы")
+            } footer: {
+                Text("Поле для отзыва на странице фильма, «Ответить» под отзывами, «Изменить» и «Удалить» под своими. Сайт показывает новые отзывы после проверки модераторами. Перед первым отзывом нужно принять правила сайта.")
+                    .foregroundStyle(.secondary)
             }
 
             Section {

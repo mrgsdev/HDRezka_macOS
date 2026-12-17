@@ -34,6 +34,17 @@ final class DetailsModel {
     private var commentsPage = 0
     /// Comments whose like is on its way to the site.
     private(set) var likingComments: Set<String> = []
+    /// The account's own comments being deleted.
+    private(set) var deletingComments: Set<String> = []
+    /// What the site said to the last review sent, or why it failed; nil hides it.
+    var commentNotice: CommentNotice?
+
+    struct CommentNotice: Equatable {
+        let text: String
+        let isError: Bool
+        /// The field it belongs under: nil for the one at the top, or a reply's or an edit's.
+        let place: CommentComposer.Mode?
+    }
     /// The site's rating of the title; changes once the account votes.
     private(set) var siteRating: SiteRating?
     /// The vote sent from this Mac, if any: after voting the site no longer says which one it was.
@@ -206,6 +217,91 @@ final class DetailsModel {
             AuthSession.shared.handle(error)
         } catch {}
         isLoadingComments = false
+    }
+
+    /// Sends a review of the title, or a reply. Returns whether the site took it, so the field can be
+    /// cleared. Most reviews wait for the site's moderators; one published at once shows straight away.
+    func sendComment(_ text: String, replyTo: Comment?) async -> Bool {
+        guard let details else { return false }
+        commentNotice = nil
+        do {
+            let result = try await RezkaClient.shared.sendComment(
+                postId: details.postId,
+                text: text,
+                replyTo: replyTo?.id,
+                form: details.commentForm
+            )
+            if result.isOnModeration {
+                commentNotice = CommentNotice(
+                    text: String(localized: "Отзыв отправлен. Он появится, когда его проверят модераторы сайта."),
+                    isError: false,
+                    place: nil
+                )
+            } else {
+                commentNotice = CommentNotice(text: String(localized: "Отзыв опубликован."), isError: false, place: nil)
+                await reloadComments()
+            }
+            return true
+        } catch {
+            failComment(error, place: replyTo.map { .reply($0.id) } ?? .new)
+            return false
+        }
+    }
+
+    /// The text of one of the account's own reviews, to change it; nil, with the reason under the
+    /// field, when the site won't give it.
+    func textForEditing(_ comment: Comment) async -> String? {
+        guard comment.isOwn, let area = comment.editArea else { return nil }
+        commentNotice = nil
+        do {
+            return try await RezkaClient.shared.commentTextForEditing(id: comment.id, area: area)
+        } catch {
+            failComment(error, place: .edit(comment.id))
+            return nil
+        }
+    }
+
+    /// Saves the new text of one of the account's own reviews, then loads the reviews again to show it.
+    func saveComment(_ comment: Comment, text: String) async -> Bool {
+        guard comment.isOwn, let area = comment.editArea else { return false }
+        commentNotice = nil
+        do {
+            try await RezkaClient.shared.saveEditedComment(id: comment.id, text: text, area: area, hash: comment.deleteHash)
+            commentNotice = CommentNotice(text: String(localized: "Изменения сохранены."), isError: false, place: nil)
+            await reloadComments()
+            return true
+        } catch {
+            failComment(error, place: .edit(comment.id))
+            return false
+        }
+    }
+
+    private func failComment(_ error: Error, place: CommentComposer.Mode) {
+        guard !error.isCancellation else { return }
+        AuthSession.shared.handle(error)
+        commentNotice = CommentNotice(text: error.localizedDescription, isError: true, place: place == .new ? nil : place)
+    }
+
+    /// Deletes one of the account's own reviews, then loads the reviews again as the site has them now:
+    /// whether its replies go with it is the site's to say.
+    func deleteComment(_ comment: Comment) async {
+        guard comment.isOwn, let hash = comment.deleteHash, !deletingComments.contains(comment.id) else { return }
+        deletingComments.insert(comment.id)
+        defer { deletingComments.remove(comment.id) }
+        do {
+            try await RezkaClient.shared.deleteComment(id: comment.id, hash: hash)
+            await reloadComments()
+        } catch {
+            report(error)
+        }
+    }
+
+    private func reloadComments() async {
+        comments = []
+        commentsPage = 0
+        hasMoreComments = false
+        commentsError = nil
+        await loadMoreComments()
     }
 
     /// Likes a comment or takes the like back, then shows the count the site returns.

@@ -8337,6 +8337,486 @@
           }
         }
       }
+    },
+    " на данные правила от 11 апреля 2016 года": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " to these rules of April 11, 2016"
+          }
+        }
+      }
+    },
+    "В отзывах (или комментариях) категорически **ЗАПРЕЩЕНО**:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The following are strictly **FORBIDDEN** in reviews (or comments):"
+          }
+        }
+      }
+    },
+    "Внимание!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attention!"
+          }
+        }
+      }
+    },
+    "Жирный": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bold"
+          }
+        }
+      }
+    },
+    "Загрузка…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        }
+      }
+    },
+    "Зачёркнутый": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strikethrough"
+          }
+        }
+      }
+    },
+    "Изменения сохранены.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes saved."
+          }
+        }
+      }
+    },
+    "Изменить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "Изменить отзыв": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit review"
+          }
+        }
+      }
+    },
+    "Курсив": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Italic"
+          }
+        }
+      }
+    },
+    "Написать ответ…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a reply…"
+          }
+        }
+      }
+    },
+    "Написать отзыв…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a review…"
+          }
+        }
+      }
+    },
+    "Не менять": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t change"
+          }
+        }
+      }
+    },
+    "Не отвечать": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t reply"
+          }
+        }
+      }
+    },
+    "Ответ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply"
+          }
+        }
+      }
+    },
+    "Ответ для %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply to %@"
+          }
+        }
+      }
+    },
+    "Ответить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply"
+          }
+        }
+      }
+    },
+    "Отзыв": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        }
+      }
+    },
+    "Отзыв опубликован.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review published."
+          }
+        }
+      }
+    },
+    "Отзыв отправлен. Он появится, когда его проверят модераторы сайта.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review sent. It will appear once the site’s moderators have checked it."
+          }
+        }
+      }
+    },
+    "Отзыв пропадёт с сайта. Это не отменить.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The review will be removed from the site. This can’t be undone."
+          }
+        }
+      }
+    },
+    "Отправить": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        }
+      }
+    },
+    "Отправить (⌘↩). Отзыв появится после проверки модераторами сайта": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send (⌘↩). The review appears after the site’s moderators check it"
+          }
+        }
+      }
+    },
+    "Писать отзывы": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write reviews"
+          }
+        }
+      }
+    },
+    "Подчёркнутый": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Underline"
+          }
+        }
+      }
+    },
+    "Поле для отзыва на странице фильма, «Ответить» под отзывами, «Изменить» и «Удалить» под своими. Сайт показывает новые отзывы после проверки модераторами. Перед первым отзывом нужно принять правила сайта.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A field for a review on a title’s page, “Reply” under reviews, “Edit” and “Delete” under your own. The site shows new reviews once its moderators have checked them. Before your first review, accept the site’s rules."
+          }
+        }
+      }
+    },
+    "Постоянная ссылка": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permanent link"
+          }
+        }
+      }
+    },
+    "Правила отзывов": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review rules"
+          }
+        }
+      }
+    },
+    "Принимаю данные правила": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I accept these rules"
+          }
+        }
+      }
+    },
+    "Сайт не дал изменить этот отзыв.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The site doesn’t let this review be edited."
+          }
+        }
+      }
+    },
+    "Сайт не дал удалить отзыв.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The site didn’t let the review be deleted."
+          }
+        }
+      }
+    },
+    "Сайт не принял отзыв.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The site didn’t accept the review."
+          }
+        }
+      }
+    },
+    "Сайт не сохранил изменения.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The site didn’t save the changes."
+          }
+        }
+      }
+    },
+    "Сохранить (⌘↩)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save (⌘↩)"
+          }
+        }
+      }
+    },
+    "Спойлер": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spoiler"
+          }
+        }
+      }
+    },
+    "Спрятать текст под спойлер": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide text under a spoiler"
+          }
+        }
+      }
+    },
+    "Текст отзыва": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review text"
+          }
+        }
+      }
+    },
+    "Удалить отзыв?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the review?"
+          }
+        }
+      }
+    },
+    "любые вопросы, связанные с датой выхода новых серий к произведению либо датой выхода самого произведения при наличии такой информации на странице с произведением;": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "any questions about the release date of new episodes or of the title itself when the title’s page has that information;"
+          }
+        }
+      }
+    },
+    "любые проблемы личного характера, связанные с воспроизведением либо отображением (для этого есть соответствующая кнопка под плеером).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "any personal problems with playback or display (there is a button under the player for that)."
+          }
+        }
+      }
+    },
+    "любые ссылки на сторонние ресурсы;": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "any links to other resources;"
+          }
+        }
+      }
+    },
+    "мат, в любом его виде (имеется ввиду сокращения, вырезание букв: звездочки, точки и тому подобное);": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "swearing in any form (including abbreviations and letters cut out or replaced with asterisks, dots and the like);"
+          }
+        }
+      }
+    },
+    "оскорбление других участников сайта, включая администрацию сайта (и даже самого себя);": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "insulting other members of the site, including its administration (and even yourself);"
+          }
+        }
+      }
+    },
+    "оставлять односоставные фразы, не имеющие смысловой нагрузки;": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "leaving one-word phrases that carry no meaning;"
+          }
+        }
+      }
+    },
+    "отзыв": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "review"
+          }
+        }
+      }
+    },
+    "разжигание межнациональной розни или действий, направленных на возбуждение национальной, расовой вражды, унижение национального достоинства, а также высказывания об исключительности, превосходстве либо неполноценности пользователей по признаку их отношения к национальной принадлежности или политических взглядов;": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inciting ethnic hatred or acts aimed at stirring up national or racial enmity, demeaning national dignity, as well as statements about the exclusivity, superiority or inferiority of users based on their nationality or political views;"
+          }
+        }
+      }
+    },
+    "раскрытие важных сюжетных линий - спойлеры (подобный текст берется под `[spoiler][/spoiler]` соответствующей кнопкой **SPOILER!**, которая находится над полем ввода комментария);": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "revealing important plot lines — spoilers (such text goes under `[spoiler][/spoiler]` with the **SPOILER!** button above the comment field);"
+          }
+        }
+      }
+    },
+    "упоминание каких либо сторонних ресурсов;": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mentioning any other resources;"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

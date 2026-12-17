@@ -390,6 +390,109 @@ final class RezkaClient {
         return (likes, json["type"] as? String != "minus")
     }
 
+    /// Posts a comment under a title, or a reply to `replyTo`, as the page's own form does. The site puts
+    /// most comments before its moderators first. Never resent on a timeout: it could post twice.
+    func sendComment(postId: String, text: String, replyTo: String?, form: CommentFormFields) async throws -> CommentSendResult {
+        var fields = [
+            "post_id": postId,
+            "comments": text,
+            "parent": replyTo ?? "0",
+            "has_adb": form.hasAdb,
+            "type": form.typeId,
+            "g_recaptcha_response": "",
+        ]
+        if let replyTo { fields["replyto_id"] = replyTo }
+        var request = URLRequest(url: url("ajax/add_comment/"))
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
+        request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Referer")
+        request.httpBody = Data(Self.formEncode(fields).utf8)
+        let data = try await perform(request, retryingTimeout: false)
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            if String(decoding: data, as: UTF8.self).contains("loginForm") { throw RezkaError.loginRequired }
+            throw RezkaError.parsing(String(localized: "отзыв"))
+        }
+        // One line, or a list of them.
+        let message = ((json["message"] as? [String]) ?? (json["message"] as? String).map { [$0] } ?? [])
+            .map { $0.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+        let onModeration = json["on_moderation"] as? Bool ?? false
+        guard json["success"] as? Bool == true || onModeration else {
+            if message.localizedCaseInsensitiveContains("авториз") { throw RezkaError.loginRequired }
+            throw RezkaError.site(message.nonEmpty ?? String(localized: "Сайт не принял отзыв."))
+        }
+        return CommentSendResult(isOnModeration: onModeration, message: message.nonEmpty)
+    }
+
+    /// Deletes one of the account's own comments with the key from its «Удалить». Never resent on a
+    /// timeout either.
+    func deleteComment(id: String, hash: String) async throws {
+        var request = URLRequest(url: url("engine/ajax/deletecomments.php", query: [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "dle_allow_hash", value: hash),
+            URLQueryItem(name: "type", value: "0"),
+            URLQueryItem(name: "area", value: "ajax"),
+        ]))
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Referer")
+        let data = try await perform(request, retryingTimeout: false)
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            let text = String(decoding: data, as: UTF8.self)
+            if text.contains("loginForm") { throw RezkaError.loginRequired }
+            throw RezkaError.site(String(localized: "Сайт не дал удалить отзыв."))
+        }
+        guard json["success"] as? Bool == true else {
+            throw siteError(json, fallback: "Сайт не дал удалить отзыв.")
+        }
+    }
+
+    /// The text of one of the account's own comments as the site keeps it, tags and all, for editing.
+    /// DLE's editor for a comment, which only reads; an answer with no editor in it means the site
+    /// doesn't let this comment be edited, and nothing is ever saved then.
+    func commentTextForEditing(id: String, area: String) async throws -> String {
+        var request = URLRequest(url: url("engine/ajax/editcomments.php", query: [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "area", value: area),
+            URLQueryItem(name: "action", value: "edit"),
+        ]))
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Referer")
+        let html = String(decoding: try await perform(request), as: UTF8.self)
+        if html.contains("loginForm") { throw RezkaError.loginRequired }
+        guard let text = try RezkaParser.commentEditorText(in: html) else {
+            throw RezkaError.site(String(localized: "Сайт не дал изменить этот отзыв."))
+        }
+        return text
+    }
+
+    /// Saves a new text for one of the account's own comments, as DLE's editor does. The answer is the
+    /// comment's new text, or "error". Never resent on a timeout.
+    func saveEditedComment(id: String, text: String, area: String, hash: String?) async throws {
+        var fields = ["id": id, "comm_txt": text, "area": area, "action": "save"]
+        if let hash { fields["user_hash"] = hash }
+        var request = URLRequest(url: url("engine/ajax/editcomments.php"))
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Referer")
+        request.httpBody = Data(Self.formEncode(fields).utf8)
+        let answer = String(decoding: try await perform(request, retryingTimeout: false), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if answer.contains("loginForm") { throw RezkaError.loginRequired }
+        // DLE answers a refusal with "error" or an alert() with the reason.
+        if answer.isEmpty || answer.lowercased() == "error" || answer.contains("alert(") {
+            let reason = answer.firstMatch(of: /alert\(['"](.+?)['"]\)/).map { String($0.1) }
+            throw RezkaError.site(reason ?? String(localized: "Сайт не сохранил изменения."))
+        }
+    }
+
     /// Removes an entry from the site's "continue watching" list.
     func removeFromContinue(id: String) async throws {
         let json = try await postJSON("engine/ajax/cdn_saves_remove.php", form: ["id": id], timestamped: false)
