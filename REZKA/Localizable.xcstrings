@@ -8067,6 +8067,46 @@
           }
         }
       }
+    },
+    "Громче или тише": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume up or down"
+          }
+        }
+      }
+    },
+    "Выключить или включить звук": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute or unmute"
+          }
+        }
+      }
+    },
+    "Во весь экран и обратно": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full screen and back"
+          }
+        }
+      }
+    },
+    "Закрыть панель, выйти из полного экрана": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close a panel, exit full screen"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

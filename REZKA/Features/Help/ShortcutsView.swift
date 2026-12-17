@@ -38,8 +38,12 @@ struct ShortcutsView: View {
         ShortcutGroup(title: "Плеер", shortcuts: [
             Shortcut(keys: ["Пробел"], action: "Пауза и воспроизведение"),
             Shortcut(keys: ["←", "→"], action: "Перемотка на 10 секунд назад или вперёд"),
+            Shortcut(keys: ["↑", "↓"], action: "Громче или тише"),
+            Shortcut(keys: ["M"], action: "Выключить или включить звук"),
             Shortcut(keys: ["⇧", "⌘", "N"], action: "Следующая серия"),
+            Shortcut(keys: ["F"], action: "Во весь экран и обратно"),
             Shortcut(keys: ["⌃", "⌘", "F"], action: "Во весь экран"),
+            Shortcut(keys: ["Esc"], action: "Закрыть панель, выйти из полного экрана"),
             Shortcut(keys: ["⌘", "W"], action: "Закрыть плеер, позиция сохранится"),
         ]),
         ShortcutGroup(title: "Окна", shortcuts: [
@@ -77,7 +81,7 @@ struct ShortcutsView: View {
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
-        .frame(width: 450, height: 560)
+        .frame(width: 450, height: 740)
     }
 }
 
