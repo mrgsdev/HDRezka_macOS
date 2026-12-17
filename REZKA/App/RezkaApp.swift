@@ -18,7 +18,10 @@ struct RezkaApp: App {
                 .frame(minWidth: 960, minHeight: 620)
         }
         .defaultSize(width: 1320, height: 860)
-        .commands { AppCommands() }
+        .commands {
+            AppCommands()
+            PlayerCommands()
+        }
         // The widget's links open a title here; with the window closed, they bring it back.
         .handlesExternalEvents(matching: [AppLink.scheme])
 

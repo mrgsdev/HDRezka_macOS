@@ -112,16 +112,9 @@ struct PlayerView: View {
         .animation(.easeOut(duration: 0.2), value: session.pictureInPicture.isActive)
         .animation(chrome.isVisible ? .easeOut(duration: 0.18) : .easeInOut(duration: 0.45), value: chrome.isVisible)
         .background(.black)
-        // ⇧⌘N, with the controls hidden too.
-        .background {
-            Button("Следующая серия") { controller.playNext() }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(controller.nextEpisode == nil)
-                .opacity(0)
-                .accessibilityHidden(true)
-        }
         .frame(minWidth: 640, minHeight: 360)
         .navigationTitle(controller.request.title)
+        .focusedSceneValue(\.playerSession, session)
         .onChange(of: controller.isPlaying) { _, _ in chrome.poke() }
         .onChange(of: focusedControl) { _, control in chrome.hasKeyboardFocus = control != nil }
         .onAppear {
