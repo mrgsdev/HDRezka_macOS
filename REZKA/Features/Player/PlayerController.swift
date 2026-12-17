@@ -228,6 +228,9 @@ final class PlayerController {
         loadTask?.cancel()
         finishNoted = false
         isLoading = true
+        // The last episode's qualities and subtitles are not this one's: the panels wait for the new
+        // list rather than offer a file of the episode before.
+        stream = nil
         timeLeft = nil
         resetRecovery()
         cues = []
@@ -259,7 +262,9 @@ final class PlayerController {
         }
     }
 
-    private func play(_ quality: StreamQuality, at position: Double, fallback: Bool = false) {
+    /// Starts `quality` at `position`. Paused, another quality or dub stays paused on its first
+    /// frame there: only a new episode, a reload of a frozen picture and the start play by themselves.
+    private func play(_ quality: StreamQuality, at position: Double, fallback: Bool = false, autoplay: Bool = true) {
         self.quality = quality
         usingFallback = fallback
         pendingSeek = position > 1 ? position : nil
@@ -272,7 +277,7 @@ final class PlayerController {
         observe(item)
         player.replaceCurrentItem(with: item)
         player.defaultRate = speed
-        player.play()
+        if autoplay { player.play() }
     }
 
     private func observe(_ item: AVPlayerItem) {
@@ -310,8 +315,15 @@ final class PlayerController {
             duration = currentDuration
             if let pendingSeek {
                 self.pendingSeek = nil
+                // Until the jump lands, the seek bar, the time left and a save go by where it is
+                // headed: the item reports 0:00 meanwhile.
+                seekTarget = pendingSeek
                 player.seek(to: CMTime(seconds: pendingSeek, preferredTimescale: 600)) { [weak self] _ in
-                    Task { @MainActor in self?.updateNowPlaying() }
+                    Task { @MainActor in
+                        guard let self else { return }
+                        if self.seekTarget == pendingSeek { self.seekTarget = nil }
+                        self.updateNowPlaying()
+                    }
                 }
             }
             updateTimeLeft()
@@ -479,7 +491,7 @@ final class PlayerController {
         guard option != quality else { return }
         resetRecovery()
         QualityPreference.current = option.label
-        play(option, at: currentPosition)
+        play(option, at: seekTarget ?? currentPosition, autoplay: isPlaying)
     }
 
     /// `defaultRate` is what `play()` resumes at, so the speed survives pausing and the next episode.
@@ -530,7 +542,9 @@ final class PlayerController {
 
     private func tick(_ time: Double) {
         if time.isFinite, seekTarget == nil, pendingSeek == nil, !isRecovering, time != position { position = time }
-        if duration != currentDuration, !isRecovering { duration = currentDuration }
+        // Another quality or dub of the same episode has no length until it is ready: the old one
+        // stays meanwhile. The next episode sets it to 0 itself.
+        if currentDuration > 0, duration != currentDuration, !isRecovering { duration = currentDuration }
         if Date().timeIntervalSince(lastNowPlayingUpdate) > 15 { updateNowPlaying() }
         if !cues.isEmpty {
             let text = WebVTT.text(at: time, in: cues)
@@ -627,7 +641,8 @@ final class PlayerController {
     private func updateTimeLeft() {
         // Kept as it was while the video reloads: the new item has no length yet.
         guard !isRecovering else { return }
-        let duration = currentDuration
+        // Another quality or dub of the episode has no length of its own until it is ready.
+        let duration = currentDuration > 0 ? currentDuration : self.duration
         // Mid-jump, from where the arrows are taking it rather than where the picture still is.
         let position = seekTarget ?? pendingSeek ?? currentPosition
         let left = max(duration - position, 0) / Double(max(speed, 0.1))
@@ -674,7 +689,7 @@ final class PlayerController {
     private func recordProgress(force: Bool = false, finished: Bool = false) {
         let duration = currentDuration
         guard duration > 0, pendingSeek == nil, !isPreviewClip else { return }
-        let position = finished ? duration : currentPosition
+        let position = finished ? duration : seekTarget ?? currentPosition
         guard position > 0 else { return }
         lastLocalSave = Date()
 
@@ -786,15 +801,18 @@ final class PlayerController {
                 guard let quality = stream.qualities.first(where: { $0.label == self.quality?.label })
                     ?? QualityPreference.pick(from: stream.qualities, allowPremium: AuthSession.shared.isPremium)
                 else { throw RezkaError.noStreams }
-                let position = self.seekTarget ?? self.currentPosition
+                // From where it is headed when it is still on its way to the place it resumes at.
+                let position = self.pendingSeek ?? self.seekTarget ?? self.currentPosition
                 // The old dub's place is saved under it before the new one takes over.
                 self.recordProgress(force: true)
+                // An episode still loading in the old dub would replace the new one when it came.
+                self.loadTask?.cancel()
                 self.request.translator = translator
                 self.request.seasons = seasons
                 self.stream = stream
                 self.pendingTranslator = nil
                 self.resetRecovery()
-                self.play(quality, at: position)
+                self.play(quality, at: position, autoplay: self.isPlaying)
                 self.restoreSubtitle()
                 self.updateNowPlaying()
             } catch is CancellationError {
