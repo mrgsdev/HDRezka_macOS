@@ -1,9 +1,12 @@
-import Foundation
+import AppKit
 
-/// Where to write to the author about anything: a bug, an idea, a request. Shown in Settings, the Help
-/// menu and the About panel.
+/// Where to write to the author about anything: a bug, an idea, a request. A button in Settings, an
+/// item in the Help menu and a line in the About panel, all to the author's Telegram.
 enum AuthorContact {
     static let telegram = URL(string: "https://t.me/rezkamovie?direct")!
-    /// As the link reads, without the scheme and the query.
-    static let telegramTitle = "t.me/rezkamovie"
+
+    @MainActor
+    static func open() {
+        NSWorkspace.shared.open(telegram)
+    }
 }

@@ -3428,6 +3428,16 @@
         }
       }
     },
+    "Неофициальный клиент HDrezka для Mac\nЗеркало: %@\nРазработчик: github.com/mrgsdev": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unofficial HDrezka client for Mac\nMirror: %@\nDeveloper: github.com/mrgsdev"
+          }
+        }
+      }
+    },
     "Неофициальный клиент HDrezka для Mac. Быстрый, нативный и с вещами, которых нет на сайте.": {
       "localizations": {
         "en": {
@@ -8298,26 +8308,6 @@
         }
       }
     },
-    "Неофициальный клиент HDrezka для Mac\nЗеркало: %@\nРазработчик: github.com/mrgsdev\nНаписать автору: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unofficial HDrezka client for Mac\nMirror: %1$@\nDeveloper: github.com/mrgsdev\nContact the author: %2$@"
-          }
-        }
-      }
-    },
-    "Написать автору": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contact the Author"
-          }
-        }
-      }
-    },
     "По любому вопросу: ошибка, идея или просьба": {
       "localizations": {
         "en": {
@@ -8328,22 +8318,32 @@
         }
       }
     },
-    "Написать автору…": {
+    "Связаться с автором": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Contact the Author…"
+            "value": "Contact the Author"
           }
         }
       }
     },
-    "Telegram": {
+    "Написать в Telegram": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Telegram"
+            "value": "Write on Telegram"
+          }
+        }
+      }
+    },
+    "Написать в Telegram…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write on Telegram…"
           }
         }
       }

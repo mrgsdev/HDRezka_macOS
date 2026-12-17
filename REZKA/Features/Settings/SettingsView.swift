@@ -124,12 +124,16 @@ struct GeneralSettingsView: View {
                     Link("github.com/mrgsdev", destination: URL(string: "https://github.com/mrgsdev")!)
                 }
                 LabeledContent {
-                    Link(AuthorContact.telegramTitle, destination: AuthorContact.telegram)
+                    Button {
+                        AuthorContact.open()
+                    } label: {
+                        Label("Написать в Telegram", systemImage: "paperplane.fill")
+                    }
+                    .help(AuthorContact.telegram.absoluteString)
                 } label: {
-                    Text("Написать автору")
+                    Text("Связаться с автором")
                     Text("По любому вопросу: ошибка, идея или просьба")
                 }
-                .help("Telegram")
                 Text("Неофициальный клиент HDrezka для Mac. Проект не связан с HDrezka.")
                     .foregroundStyle(.secondary)
                 Button("Отказ от ответственности и лицензии…") { openWindow(id: "legal") }

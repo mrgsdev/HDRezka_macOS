@@ -200,7 +200,7 @@ struct AppCommands: Commands {
             }
             Button("Горячие клавиши") { openWindow(id: "shortcuts") }
                 .keyboardShortcut("/")
-            Button("Написать автору…") { NSWorkspace.shared.open(AuthorContact.telegram) }
+            Button("Написать в Telegram…") { AuthorContact.open() }
             Divider()
             Button("Отказ от ответственности и лицензии") { openWindow(id: "legal") }
         }
@@ -263,18 +263,23 @@ enum AboutPanel {
     @MainActor
     static func show() {
         let mirror = Mirror.current.host() ?? Mirror.current.absoluteString
-        let credits = NSAttributedString(
-            string: String(localized: "Неофициальный клиент HDrezka для Mac\nЗеркало: \(mirror)\nРазработчик: github.com/mrgsdev\nНаписать автору: \(AuthorContact.telegramTitle)"),
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11),
-                .foregroundColor: NSColor.secondaryLabelColor,
-                .paragraphStyle: {
-                    let style = NSMutableParagraphStyle()
-                    style.alignment = .center
-                    return style
-                }(),
-            ]
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11),
+            .foregroundColor: NSColor.secondaryLabelColor,
+            .paragraphStyle: {
+                let style = NSMutableParagraphStyle()
+                style.alignment = .center
+                return style
+            }(),
+        ]
+        let credits = NSMutableAttributedString(
+            string: String(localized: "Неофициальный клиент HDrezka для Mac\nЗеркало: \(mirror)\nРазработчик: github.com/mrgsdev") + "\n",
+            attributes: attributes
         )
+        // A line to click, to the author's Telegram.
+        var link = attributes
+        link[.link] = AuthorContact.telegram
+        credits.append(NSAttributedString(string: String(localized: "Написать в Telegram"), attributes: link))
         NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "REZKA", .credits: credits])
         NSApp.activate()
     }
