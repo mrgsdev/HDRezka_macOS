@@ -3,7 +3,7 @@ import SwiftUI
 /// The tabs of Settings. The one open is kept, so the window comes back where it was left, and the
 /// player can open it straight at «Плеер».
 enum SettingsTab: String {
-    case general, appearance, player, sidebar, parental
+    case general, appearance, player, sidebar, parental, about
 
     static let key = "settingsTab"
 
@@ -34,14 +34,17 @@ struct SettingsView: View {
             Tab("Детский режим", systemImage: "figure.and.child.holdinghands", value: .parental) {
                 ParentalSettingsView()
             }
+            Tab("О приложении", systemImage: "info.circle", value: .about) {
+                AboutSettingsView()
+            }
         }
     }
 }
 
-/// Settings → Основные: account, mirror, storage, about. Playback is under Плеер.
+/// Settings → Основные: account, mirror, storage. Playback is under Плеер, the version and the author
+/// under О приложении.
 struct GeneralSettingsView: View {
     @Environment(AuthSession.self) private var auth
-    @Environment(\.openWindow) private var openWindow
 
     @State private var mirror = Mirror.current.absoluteString
     @State private var mirrorStatus: String?
@@ -51,9 +54,6 @@ struct GeneralSettingsView: View {
     @State private var cacheSize = URLCache.shared.currentDiskUsage
 
     static let mirrorHint = String(localized: "Напишите на mirror@hdrezka.org, чтобы узнать актуальное зеркало, и введите его сюда.")
-
-    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
-    private static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
 
     var body: some View {
         Form {
@@ -110,33 +110,6 @@ struct GeneralSettingsView: View {
             } footer: {
                 Text("Постеры и страницы сайта, чтобы не скачивать их заново; не больше 400 МБ. Видео не сохраняется.")
                     .foregroundStyle(.secondary)
-            }
-
-            Section("О приложении") {
-                LabeledContent("Версия", value: "\(Self.version) (\(Self.build))")
-                Button("Проверить обновления…") {
-                    openWindow(id: "update")
-                    Task { await Updater.shared.checkNow() }
-                }
-                Button("Другие версии…") { openWindow(id: "versions") }
-                    .help("Вернуться к прошлой версии или поставить другую")
-                LabeledContent("Разработчик") {
-                    Link("github.com/mrgsdev", destination: URL(string: "https://github.com/mrgsdev")!)
-                }
-                LabeledContent {
-                    Button {
-                        AuthorContact.open()
-                    } label: {
-                        Label("Написать в Telegram", systemImage: "paperplane.fill")
-                    }
-                    .help(AuthorContact.telegram.absoluteString)
-                } label: {
-                    Text("Связаться с автором")
-                    Text("По любому вопросу: ошибка, идея или просьба")
-                }
-                Text("Неофициальный клиент HDrezka для Mac. Проект не связан с HDrezka.")
-                    .foregroundStyle(.secondary)
-                Button("Отказ от ответственности и лицензии…") { openWindow(id: "legal") }
             }
         }
         .formStyle(.grouped)
