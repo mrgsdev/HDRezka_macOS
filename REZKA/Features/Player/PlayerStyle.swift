@@ -28,7 +28,8 @@ enum PlayerStyle: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .custom: String(localized: "Свой")
+        // The app's own player goes by its name in every language.
+        case .custom: "REZKA Player"
         case .system: String(localized: "Системный")
         }
     }

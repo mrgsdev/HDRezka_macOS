@@ -8178,16 +8178,6 @@
         }
       }
     },
-    "Свой": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom"
-          }
-        }
-      }
-    },
     "Системный": {
       "localizations": {
         "en": {
