@@ -118,9 +118,11 @@ extension PlayerChrome {
     }
 
     /// ↑ ↓ move within a column past the rows that can't be chosen, ← → to the other column's chosen
-    /// row, Return and Space choose, Esc closes. Returns whether the key was used.
+    /// row, Return chooses, and so does Space after the arrows; Esc closes. Returns whether the key
+    /// was used.
     func handlePanelKey(_ key: PlayerKey, columns: [PanelColumn]) -> Bool {
         guard !columns.isEmpty else { return false }
+        if [.up, .down, .left, .right].contains(key) { highlightFromKeyboard = true }
         switch key {
         case .escape:
             panel = nil
@@ -144,7 +146,8 @@ extension PlayerChrome {
             highlight = PanelSpot(column: column, row: options.firstIndex(where: \.isSelected) ?? min(current.row, options.count - 1))
             return true
         case .enter, .space:
-            guard let spot = highlight, columns.indices.contains(spot.column),
+            guard key == .enter || highlightFromKeyboard,
+                  let spot = highlight, columns.indices.contains(spot.column),
                   columns[spot.column].options.indices.contains(spot.row)
             else { return false }
             let option = columns[spot.column].options[spot.row]
@@ -162,12 +165,14 @@ struct PlayerPanelView: View {
     let controller: PlayerController
     let chrome: PlayerChrome
     let look: PlayerLook
+    /// A row focused with full keyboard access takes Space and Return itself.
+    var focus: FocusState<PlayerControl?>.Binding
 
     var body: some View {
         let columns = panel.columns(for: controller)
         HStack(alignment: .top, spacing: 17) {
             ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in
-                PanelColumnView(column: column, index: index, chrome: chrome, look: look)
+                PanelColumnView(column: column, index: index, chrome: chrome, look: look, focus: focus)
                     // A hairline between the columns, as tall as the one it stands beside.
                     .overlay(alignment: .leading) {
                         if index > 0 {
@@ -194,6 +199,7 @@ private struct PanelColumnView: View {
     let index: Int
     let chrome: PlayerChrome
     let look: PlayerLook
+    var focus: FocusState<PlayerControl?>.Binding
 
     /// VoiceOver goes to what is chosen in the first column as the panel opens, rather than staying
     /// on the button that opened it.
@@ -240,8 +246,11 @@ private struct PanelColumnView: View {
             ForEach(Array(column.options.enumerated()), id: \.element.id) { row, option in
                 let spot = PanelSpot(column: index, row: row)
                 PanelRow(option: option, isHighlighted: chrome.highlight == spot, look: look) { hovering in
-                    if hovering, option.isEnabled { chrome.highlight = spot }
+                    guard hovering, option.isEnabled else { return }
+                    chrome.highlight = spot
+                    chrome.highlightFromKeyboard = false
                 }
+                .focused(focus, equals: .panelOption)
                 .id(option.id)
                 .accessibilityFocused($voiceOverRow, equals: option.id)
             }

@@ -4,6 +4,8 @@ import SwiftUI
 /// the video.
 enum PlayerControl: Hashable {
     case playPause, back, forward, mute, volume, timeLeft, remaining, next, audio, settings, pictureInPicture, scale, fullScreen
+    /// Any row of an open panel.
+    case panelOption
 }
 
 // MARK: - Top

@@ -94,6 +94,7 @@ final class PlayerChrome {
         didSet {
             guard panel != oldValue else { return }
             highlight = nil
+            highlightFromKeyboard = false
             // A panel taken away under the pointer never hears it leave.
             isPointerOverPanel = false
             poke()
@@ -102,6 +103,9 @@ final class PlayerChrome {
     /// The row the arrow keys are on in the open panel; nil until a key is pressed or the pointer
     /// comes over a row.
     var highlight: PanelSpot?
+    /// The arrows put the highlight where it is, not the pointer: only then does Space choose the
+    /// row, rather than pause or play the video under a panel the pointer happens to rest on.
+    @ObservationIgnored var highlightFromKeyboard = false
     /// While the seek bar is dragged, where it is held, as a share of the length: the time labels
     /// follow it, and the jump happens when it is let go.
     var scrubFraction: Double? {

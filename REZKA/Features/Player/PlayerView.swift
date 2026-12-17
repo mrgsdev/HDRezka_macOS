@@ -177,7 +177,7 @@ struct PlayerView: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
 
                 if let panel = chrome.panel {
-                    PlayerPanelView(panel: panel, controller: controller, chrome: chrome, look: look)
+                    PlayerPanelView(panel: panel, controller: controller, chrome: chrome, look: look, focus: $focusedControl)
                         .onHover { chrome.isPointerOverPanel = $0 }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .padding(.trailing, 18)
@@ -235,6 +235,7 @@ struct PlayerView: View {
         // Opened from the keyboard, the arrows start at what is chosen.
         if chrome.panel != nil, NSApp.currentEvent?.type == .keyDown {
             chrome.highlight = chrome.startingSpot(in: panel.columns(for: controller))
+            chrome.highlightFromKeyboard = true
         }
     }
 
@@ -263,6 +264,7 @@ struct PlayerView: View {
     /// The window's keys. An open panel takes the arrows, Return, Space and Esc; a control focused
     /// from the keyboard keeps Space and Return for itself. Returns whether the key was used.
     private func handle(_ key: PlayerKey) -> Bool {
+        if focusedControl != nil, key == .space || key == .enter { return false }
         if let panel = chrome.panel, chrome.handlePanelKey(key, columns: panel.columns(for: controller)) {
             return true
         }
