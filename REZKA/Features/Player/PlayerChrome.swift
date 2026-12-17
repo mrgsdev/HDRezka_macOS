@@ -50,6 +50,15 @@ struct PanelSpot: Equatable {
 enum PlayerKey {
     case space, playPause, left, right, back, forward, up, down, mute, fullScreen, scale, escape, enter
 
+    /// Held down, the jumps and the volume go on; a key that switches something would flip it back and
+    /// forth with the keyboard's repeat.
+    var repeats: Bool {
+        switch self {
+        case .left, .right, .back, .forward, .up, .down: true
+        default: false
+        }
+    }
+
     init?(_ event: NSEvent) {
         guard event.type == .keyDown,
               event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty

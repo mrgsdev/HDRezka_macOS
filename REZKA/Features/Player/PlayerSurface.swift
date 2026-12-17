@@ -140,6 +140,7 @@ final class PlayerVideoView: NSView {
                 guard let self, event.window === self.window else { return false }
                 self.onActivity?()
                 guard let key = PlayerKey(event), let onKey = self.onKey else { return false }
+                if event.isARepeat, !key.repeats { return true }
                 return onKey(key)
             }
             return handled ? nil : event
