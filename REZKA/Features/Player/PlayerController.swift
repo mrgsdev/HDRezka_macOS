@@ -101,6 +101,9 @@ final class PlayerController {
     @ObservationIgnored private var remoteSaveTask: Task<Void, Never>?
     @ObservationIgnored private var translatorTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private let nowPlaying = NowPlayingBridge()
+    /// When Now Playing last heard the position, to correct its own count now and then.
+    @ObservationIgnored private var lastNowPlayingUpdate = Date.distantPast
     @ObservationIgnored private var pendingSeek: Double?
     @ObservationIgnored private var usingFallback = false
     @ObservationIgnored private var lastLocalSave = Date.distantPast
@@ -146,6 +149,7 @@ final class PlayerController {
         isStarted = true
         player.volume = volume
         player.isMuted = isMuted
+        nowPlaying.start(for: self)
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
@@ -162,6 +166,7 @@ final class PlayerController {
                     guard let self, rate > 0, rate != self.speed else { return }
                     self.speed = rate
                     self.updateTimeLeft()
+                    self.updateNowPlaying()
                 }
             }
         }
@@ -291,9 +296,12 @@ final class PlayerController {
             duration = currentDuration
             if let pendingSeek {
                 self.pendingSeek = nil
-                player.seek(to: CMTime(seconds: pendingSeek, preferredTimescale: 600))
+                player.seek(to: CMTime(seconds: pendingSeek, preferredTimescale: 600)) { [weak self] _ in
+                    Task { @MainActor in self?.updateNowPlaying() }
+                }
             }
             updateTimeLeft()
+            updateNowPlaying()
         case .failed:
             endRecovery()
             if !usingFallback, let quality, quality.fallbackURL != nil {
@@ -389,7 +397,9 @@ final class PlayerController {
         position = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] _ in
             Task { @MainActor in
-                if self?.seekTarget == target { self?.seekTarget = nil }
+                guard let self else { return }
+                if self.seekTarget == target { self.seekTarget = nil }
+                self.updateNowPlaying()
             }
         }
         updateTimeLeft()
@@ -427,7 +437,10 @@ final class PlayerController {
         // Paused, waiting or started again, possibly after a jump on the timeline: the frames start over.
         watchdog.reset()
         let playing = player.timeControlStatus != .paused
-        if playing != isPlaying { isPlaying = playing }
+        if playing != isPlaying {
+            isPlaying = playing
+            updateNowPlaying()
+        }
         guard player.timeControlStatus == .waitingToPlayAtSpecifiedRate, player.currentItem != nil else {
             bufferingTask?.cancel()
             bufferingTask = nil
@@ -461,6 +474,7 @@ final class PlayerController {
         player.defaultRate = rate
         if player.rate != 0 { player.rate = rate }
         updateTimeLeft()
+        updateNowPlaying()
     }
 
     static func speedLabel(_ rate: Float) -> String {
@@ -503,6 +517,7 @@ final class PlayerController {
     private func tick(_ time: Double) {
         if time.isFinite, seekTarget == nil, pendingSeek == nil, !isRecovering, time != position { position = time }
         if duration != currentDuration, !isRecovering { duration = currentDuration }
+        if Date().timeIntervalSince(lastNowPlayingUpdate) > 15 { updateNowPlaying() }
         if !cues.isEmpty {
             let text = WebVTT.text(at: time, in: cues)
             if text != subtitleText { subtitleText = text }
@@ -703,6 +718,7 @@ final class PlayerController {
         duration = 0
         loadedRanges = []
         load(startAt: nil)
+        updateNowPlaying()
     }
 
     /// "Серия 2", or "Сезон 2, Серия 1" when the next one starts a season.
@@ -766,6 +782,7 @@ final class PlayerController {
                 self.resetRecovery()
                 self.play(quality, at: position)
                 self.restoreSubtitle()
+                self.updateNowPlaying()
             } catch is CancellationError {
             } catch {
                 guard let self else { return }
@@ -786,6 +803,23 @@ final class PlayerController {
         }
     }
 
+    // MARK: Now Playing
+
+    /// Tells the system what plays, for Control Center and the media keys, as the system player did.
+    /// It counts the seconds on from the rate itself, so this is needed only when something changes.
+    private func updateNowPlaying() {
+        guard !isTornDown else { return }
+        lastNowPlayingUpdate = Date()
+        nowPlaying.update(
+            title: request.title,
+            subtitle: episodeLabel,
+            position: seekTarget ?? pendingSeek ?? currentPosition,
+            duration: currentDuration,
+            rate: player.timeControlStatus == .playing ? speed : 0,
+            isPlaying: player.timeControlStatus != .paused
+        )
+    }
+
     // MARK: Teardown
 
     /// Saves the final position and stops playback when the window closes.
@@ -803,6 +837,7 @@ final class PlayerController {
         subtitleTask?.cancel()
         translatorTask?.cancel()
         noticeTask?.cancel()
+        nowPlaying.stop()
         seekHintTask?.cancel()
         bufferingTask?.cancel()
         clockTask?.cancel()
