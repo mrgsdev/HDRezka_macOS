@@ -5,11 +5,12 @@ import os
 
 /// Plays one title in the player window: picks the stream and quality, shows WebVTT subtitles,
 /// resumes where the viewer stopped, moves on to the next episode and syncs the position with the site.
-/// Same rules as the Apple TV player.
+/// Same rules as the Apple TV player. Also holds what the player's own controls show: where playback
+/// is, what has loaded and the volume.
 @MainActor
 @Observable
 final class PlayerController {
-    /// Offered both in the toolbar and in the player's own menu (» in its controls).
+    /// Offered in the player's settings panel and in the Playback menu.
     static let speedOptions: [Float] = [0.5, 1, 1.25, 1.5, 1.75, 2]
 
     private(set) var request: PlaybackRequest
@@ -39,6 +40,21 @@ final class PlayerController {
     /// A few reloads in a row didn't bring the picture back: the note over the video says so until
     /// closed, another quality or the next episode.
     private(set) var showsRecoveryNote = false
+    /// Where playback is, in seconds, moved four times a second while it plays; mid-jump, where the
+    /// jump goes.
+    private(set) var position: Double = 0
+    /// The episode's or film's length in seconds; 0 until the video is ready.
+    private(set) var duration: Double = 0
+    /// Playing or waiting to play, as opposed to paused by the viewer.
+    private(set) var isPlaying = false
+    /// The stretches of the video loaded so far, as fractions of its length: after a jump ahead there
+    /// are several, and the seek bar draws each.
+    private(set) var loadedRanges: [ClosedRange<Double>] = []
+    /// 0…1, kept between windows and launches.
+    private(set) var volume: Float
+    private(set) var isMuted: Bool
+    /// The video plays on a TV through AirPlay.
+    private(set) var isAirPlayActive = false
 
     struct TimeLeft: Equatable {
         /// Real minutes left, rounded up: the last seconds still show one minute.
@@ -60,6 +76,9 @@ final class PlayerController {
     /// Closes the window; set by the view.
     var onClose: (() -> Void)?
 
+    private static let volumeKey = "playerVolume"
+    private static let mutedKey = "playerMuted"
+
     @ObservationIgnored private var cues: [SubtitleCue] = []
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
@@ -67,6 +86,7 @@ final class PlayerController {
     @ObservationIgnored private var loadedObservation: NSKeyValueObservation?
     @ObservationIgnored private var waitingObservation: NSKeyValueObservation?
     @ObservationIgnored private var speedObservation: NSKeyValueObservation?
+    @ObservationIgnored private var airPlayObservation: NSKeyValueObservation?
     @ObservationIgnored private var bufferingTask: Task<Void, Never>?
     /// Moves «закончится в» on while paused, when the time observer is quiet.
     @ObservationIgnored private var clockTask: Task<Void, Never>?
@@ -105,6 +125,9 @@ final class PlayerController {
 
     init(request: PlaybackRequest) {
         self.request = request
+        let defaults = UserDefaults.standard
+        volume = defaults.object(forKey: Self.volumeKey) as? Float ?? 1
+        isMuted = defaults.bool(forKey: Self.mutedKey)
     }
 
     /// Loads the stream and starts playback; called once the window appears. Not done in `init`:
@@ -113,6 +136,8 @@ final class PlayerController {
     func start() {
         guard !isStarted, !isTornDown else { return }
         isStarted = true
+        player.volume = volume
+        player.isMuted = isMuted
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
@@ -121,7 +146,7 @@ final class PlayerController {
                 MainActor.assumeIsolated { self?.timeControlChanged() }
             }
         }
-        // The player's own menu sets the speed straight on the player; the toolbar has to follow.
+        // Should anything set the speed straight on the player, the controls follow.
         speedObservation = player.observe(\.defaultRate, options: [.new]) { [weak self] player, _ in
             let rate = player.defaultRate
             DispatchQueue.main.async {
@@ -130,6 +155,12 @@ final class PlayerController {
                     self.speed = rate
                     self.updateTimeLeft()
                 }
+            }
+        }
+        airPlayObservation = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] player, _ in
+            let active = player.isExternalPlaybackActive
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.isAirPlayActive = active }
             }
         }
         clockTask = Task { [weak self] in
@@ -215,6 +246,8 @@ final class PlayerController {
         self.quality = quality
         usingFallback = fallback
         pendingSeek = position > 1 ? position : nil
+        self.position = position
+        loadedRanges = []
 
         let item = AVPlayerItem(url: fallback ? (quality.fallbackURL ?? quality.url) : quality.url)
         loadedPercent = nil
@@ -247,6 +280,7 @@ final class PlayerController {
         switch item.status {
         case .readyToPlay:
             isLoading = false
+            duration = currentDuration
             if let pendingSeek {
                 self.pendingSeek = nil
                 player.seek(to: CMTime(seconds: pendingSeek, preferredTimescale: 600))
@@ -269,12 +303,19 @@ final class PlayerController {
     private func updateLoaded() {
         let duration = currentDuration
         guard duration > 0, let item = player.currentItem else { return }
-        let seconds = item.loadedTimeRanges.map(\.timeRangeValue.duration.seconds)
-            .filter { $0.isFinite && $0 > 0 }
-            .reduce(0, +)
+        let ranges = item.loadedTimeRanges.map(\.timeRangeValue)
+            .filter { $0.start.seconds.isFinite && $0.duration.seconds.isFinite && $0.duration.seconds > 0 }
+        let seconds = ranges.map(\.duration.seconds).reduce(0, +)
         // The last fraction of a second is often never reported as loaded.
         let percent = seconds >= duration - 1 ? 100 : min(Int(seconds / duration * 100), 99)
         if percent != loadedPercent { loadedPercent = percent }
+        // To a thousandth of the length: finer than the seek bar can draw, and it redraws less often.
+        let fractions = ranges.map { range -> ClosedRange<Double> in
+            let start = (range.start.seconds / duration * 1000).rounded(.down) / 1000
+            let end = ((range.start.seconds + range.duration.seconds) / duration * 1000).rounded(.up) / 1000
+            return max(start, 0)...min(max(end, start), 1)
+        }
+        if fractions != loadedRanges { loadedRanges = fractions }
     }
 
     private func itemDidFinish() {
@@ -291,21 +332,29 @@ final class PlayerController {
         }
     }
 
+    // MARK: Playback
+
+    /// Space, a click on the video, the play button and the media key.
+    func togglePlayPause() {
+        guard player.currentItem != nil, !isTornDown else { return }
+        if player.timeControlStatus == .paused {
+            // `play()` resumes at `defaultRate`, the chosen speed.
+            player.play()
+        } else {
+            player.pause()
+        }
+    }
+
+    func setPlaying(_ playing: Bool) {
+        guard playing != (player.timeControlStatus != .paused) else { return }
+        togglePlayPause()
+    }
+
     // MARK: Jumps
 
     /// ← and → in the player: moves by `seconds` within the episode and adds the run up on screen.
     func seek(by seconds: Double) {
-        guard player.currentItem?.status == .readyToPlay, pendingSeek == nil else { return }
-        watchdog.reset()
-        let end = currentDuration > 0 ? currentDuration - 1 : .greatestFiniteMagnitude
-        let target = min(max((seekTarget ?? currentPosition) + seconds, 0), end)
-        seekTarget = target
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] _ in
-            Task { @MainActor in
-                if self?.seekTarget == target { self?.seekTarget = nil }
-            }
-        }
-
+        guard jump(to: (seekTarget ?? currentPosition) + seconds) else { return }
         seekHint = (seekHint ?? 0) + seconds
         seekHintTask?.cancel()
         seekHintTask = Task { [weak self] in
@@ -313,6 +362,52 @@ final class PlayerController {
             guard !Task.isCancelled else { return }
             self?.seekHint = nil
         }
+    }
+
+    /// A click or a drag on the seek bar: straight to that second, without the hint the arrows show.
+    func seek(to seconds: Double) {
+        jump(to: seconds)
+    }
+
+    /// Starts a jump unless the video isn't ready or is still on its way to its starting place.
+    /// Quick jumps add up from where the last one is headed, not from where the picture still is.
+    @discardableResult
+    private func jump(to seconds: Double) -> Bool {
+        guard player.currentItem?.status == .readyToPlay, pendingSeek == nil else { return false }
+        watchdog.reset()
+        let end = currentDuration > 0 ? currentDuration - 1 : .greatestFiniteMagnitude
+        let target = min(max(seconds, 0), end)
+        seekTarget = target
+        position = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] _ in
+            Task { @MainActor in
+                if self?.seekTarget == target { self?.seekTarget = nil }
+            }
+        }
+        updateTimeLeft()
+        return true
+    }
+
+    // MARK: Sound
+
+    func setVolume(_ value: Float) {
+        volume = min(max(value, 0), 1)
+        player.volume = volume
+        UserDefaults.standard.set(volume, forKey: Self.volumeKey)
+        // Turning it up brings the sound back, as the system's volume does.
+        if isMuted, volume > 0 { setMuted(false) }
+    }
+
+    /// ↑ and ↓. Up with the sound off brings it back from where it was, a step louder.
+    func changeVolume(by step: Float) {
+        if isMuted, step > 0 { setMuted(false) }
+        setVolume(volume + step)
+    }
+
+    func setMuted(_ muted: Bool) {
+        isMuted = muted
+        player.isMuted = muted
+        UserDefaults.standard.set(muted, forKey: Self.mutedKey)
     }
 
     // MARK: Buffering
@@ -323,6 +418,8 @@ final class PlayerController {
         guard !isTornDown else { return }
         // Paused, waiting or started again, possibly after a jump on the timeline: the frames start over.
         watchdog.reset()
+        let playing = player.timeControlStatus != .paused
+        if playing != isPlaying { isPlaying = playing }
         guard player.timeControlStatus == .waitingToPlayAtSpecifiedRate, player.currentItem != nil else {
             bufferingTask?.cancel()
             bufferingTask = nil
@@ -396,6 +493,8 @@ final class PlayerController {
     }
 
     private func tick(_ time: Double) {
+        if time.isFinite, seekTarget == nil, pendingSeek == nil, !isRecovering, time != position { position = time }
+        if duration != currentDuration, !isRecovering { duration = currentDuration }
         if !cues.isEmpty {
             let text = WebVTT.text(at: time, in: cues)
             if text != subtitleText { subtitleText = text }
@@ -589,7 +688,18 @@ final class PlayerController {
         request.seasonId = next.seasonId
         request.episodeId = next.id
         player.pause()
+        position = 0
+        duration = 0
+        loadedRanges = []
         load(startAt: nil)
+    }
+
+    /// "Серия 2", or "Сезон 2, Серия 1" when the next one starts a season.
+    var nextEpisodeTitle: String? {
+        guard let next = nextEpisode else { return nil }
+        guard next.seasonId != request.seasonId else { return next.title }
+        let season = request.seasons.first { $0.id == next.seasonId }?.title ?? String(localized: "Сезон \(next.seasonId)")
+        return "\(season), \(next.title)"
     }
 
     // MARK: Teardown
@@ -612,6 +722,7 @@ final class PlayerController {
         clockTask?.cancel()
         waitingObservation = nil
         speedObservation = nil
+        airPlayObservation = nil
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         timeObserver = nil

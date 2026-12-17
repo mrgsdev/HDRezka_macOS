@@ -32,6 +32,9 @@ struct RezkaApp: App {
             }
         }
         .defaultSize(width: 1280, height: 760)
+        // The player draws its own title over the video; the window buttons float over it and fade
+        // with the controls.
+        .windowStyle(.hiddenTitleBar)
         // Otherwise macOS reopens the last player window at launch and it starts playing by itself.
         .restorationBehavior(.disabled)
         // A widget link must not open an empty player window.

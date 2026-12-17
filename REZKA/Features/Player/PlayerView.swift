@@ -1,143 +1,124 @@
 import AVKit
 import SwiftUI
 
-/// The player window: system playback controls, subtitles drawn over the video,
-/// and quality, speed, subtitle and next-episode controls in the toolbar.
+/// The player window: the video in its own layer, and over it the player's own controls, drawn in the
+/// app's design: the title at the top, the seek bar and the buttons at the bottom, panels for the
+/// subtitles, quality and speed. Subtitles are drawn over the video too.
 struct PlayerView: View {
-    /// What the time-left item in the toolbar shows; picked in its own menu and kept.
-    enum TimeLeftStyle: String, CaseIterable {
-        case both, left, end
-    }
-
-    @State private var controller: PlayerController
+    @State private var session: PlayerSession
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("playerTimeLeftStyle") private var timeLeftStyle = TimeLeftStyle.both
-    /// The loaded share after the time, until all of the video is in.
-    @AppStorage("playerShowsLoaded") private var showsLoaded = true
-    /// The time-left menu's values as they were when a menu opened; nil while none is open.
-    @State private var frozenTimeLeft: TimeLeftSnapshot?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focusedControl: PlayerControl?
+    /// The big symbol that flashes in the middle as the video pauses or plays on.
+    @State private var pulse: Pulse?
+    /// The last click on the video paused or played it: a double click puts that back before going
+    /// full screen.
+    @State private var clickToggledPlayback = false
 
-    /// What the time-left item shows. Held still while its menu is open: the loaded share changes with
-    /// every percent and the time every minute, and a menu whose items change under the pointer keeps
-    /// its highlight where the old item was, off the row being pointed at.
-    private struct TimeLeftSnapshot {
-        let timeLeft: PlayerController.TimeLeft
-        let speed: Float
-        let loadedShare: String?
-        let loadedLine: String?
-    }
+    private let look = PlayerLook.current
 
-    private var liveTimeLeft: TimeLeftSnapshot? {
-        controller.timeLeft.map {
-            TimeLeftSnapshot(timeLeft: $0, speed: controller.speed, loadedShare: controller.loadedShare, loadedLine: controller.loadedLine)
-        }
+    private struct Pulse: Equatable {
+        let id = UUID()
+        let symbol: String
     }
 
     init(request: PlaybackRequest) {
-        _controller = State(initialValue: PlayerController(request: request))
+        _session = State(initialValue: PlayerSession(request: request))
     }
 
+    private var controller: PlayerController { session.controller }
+    private var chrome: PlayerChrome { session.chrome }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // Under the title bar too: the toolbar floats over the picture with no background of its own.
-            PlayerSurface(player: controller.player,
-                          onSeek: { controller.seek(by: $0) },
-                          onVisibilityChange: { controller.setVideoVisible($0) })
-                .ignoresSafeArea()
+        GeometryReader { proxy in
+            ZStack {
+                PlayerSurface(
+                    session: session,
+                    controlsVisible: chrome.isVisible,
+                    onKey: handle,
+                    onClick: clickVideo,
+                    onDoubleClick: doubleClickVideo
+                )
 
-            // While a frozen picture loads again: the still the viewer saw, over the reload's jumps.
-            if let still = controller.recoveryStill {
-                Image(decorative: still, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.black)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
+                // While a frozen picture loads again: the still the viewer saw, over the reload's jumps.
+                if let still = controller.recoveryStill {
+                    Image(decorative: still, scale: 1)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.black)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
 
-            if let text = controller.subtitleText {
-                Text(text)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black, radius: 2)
-                    .shadow(color: .black, radius: 6)
-                    .padding(.horizontal, 80)
-                    // Above the floating playback controls.
-                    .padding(.bottom, 96)
-                    .allowsHitTesting(false)
-            }
+                if session.pictureInPicture.isActive {
+                    PictureInPictureNote(look: look) { session.pictureInPicture.toggle() }
+                        .transition(.opacity)
+                }
 
-            if controller.isLoading || controller.isBuffering || controller.isRecovering {
-                LoadingBadge(kind: controller.isLoading ? .starting : controller.isRecovering ? .recovering : .buffering)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
+                subtitles(in: proxy.size)
 
-            if controller.showsRecoveryNote {
-                RecoveryNote { controller.dismissRecoveryNote() }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    // Below the toolbar floating over the picture.
-                    .padding(.top, 64)
-                    .transition(.opacity)
-            }
+                if controller.isLoading || controller.isBuffering || controller.isRecovering {
+                    LoadingBadge(kind: controller.isLoading ? .starting : controller.isRecovering ? .recovering : .buffering)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
 
-            if let jump = controller.seekHint {
-                Label(Self.jumpText(jump), systemImage: jump < 0 ? "gobackward" : "goforward")
-                    .font(.title2.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .background(.black.opacity(0.55), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(DesignVersion.isClassicLayout ? 0 : 0.1)))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: controller.seekHint == nil)
-        .animation(.easeOut(duration: 0.2), value: controller.isLoading || controller.isBuffering || controller.isRecovering)
-        .animation(.easeOut(duration: 0.2), value: controller.showsRecoveryNote)
-        .background(.black)
-        .frame(minWidth: 640, minHeight: 360)
-        .navigationTitle(controller.request.title)
-        .navigationSubtitle(controller.subtitleLine)
-        .toolbar {
-            ToolbarItemGroup {
-                qualityMenu
-                speedMenu
-                timeLeftMenu
-                subtitlesMenu
-                if controller.nextEpisode != nil {
-                    Button {
-                        controller.playNext()
-                    } label: {
-                        Label("Следующая серия", systemImage: "forward.end.fill")
-                    }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-                    .help("Следующая серия (⇧⌘N)")
+                if let pulse {
+                    PulseSymbol(symbol: pulse.symbol, animates: !look.isStill && !reduceMotion)
+                        .id(pulse.id)
+                        .allowsHitTesting(false)
+                }
+
+                if let jump = controller.seekHint {
+                    SeekHint(seconds: jump, look: look)
+                        .frame(maxWidth: .infinity, alignment: jump < 0 ? .leading : .trailing)
+                        .padding(.horizontal, proxy.size.width * 0.1)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+
+                controls
+
+                if controller.showsRecoveryNote {
+                    RecoveryNote { controller.dismissRecoveryNote() }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        // Below the title over the picture.
+                        .padding(.top, 64)
+                        .transition(.opacity)
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
-            frozenTimeLeft = liveTimeLeft
+        .ignoresSafeArea()
+        .animation(.easeOut(duration: 0.2), value: controller.seekHint == nil)
+        .animation(.easeOut(duration: 0.2), value: controller.isLoading || controller.isBuffering || controller.isRecovering)
+        .animation(.easeOut(duration: 0.2), value: controller.showsRecoveryNote)
+        .animation(.easeOut(duration: 0.2), value: session.pictureInPicture.isActive)
+        .animation(chrome.isVisible ? .easeOut(duration: 0.18) : .easeInOut(duration: 0.45), value: chrome.isVisible)
+        .background(.black)
+        // ⇧⌘N, with the controls hidden too.
+        .background {
+            Button("Следующая серия") { controller.playNext() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(controller.nextEpisode == nil)
+                .opacity(0)
+                .accessibilityHidden(true)
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
-            frozenTimeLeft = nil
-        }
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        // In full screen the video takes the whole screen; the toolbar slides in with the menu bar.
-        .windowToolbarFullScreenVisibility(.onHover)
+        .frame(minWidth: 640, minHeight: 360)
+        .navigationTitle(controller.request.title)
+        .onChange(of: controller.isPlaying) { _, _ in chrome.poke() }
+        .onChange(of: focusedControl) { _, control in chrome.hasKeyboardFocus = control != nil }
         .onAppear {
             controller.onClose = { dismiss() }
             // A window brought back with the app, for a title kid mode now hides.
             guard ParentalControl.shared.allows(postId: controller.request.postId) else { return dismiss() }
             controller.start()
+            chrome.poke()
         }
         .onDisappear {
+            chrome.stop()
+            session.pictureInPicture.stop()
             controller.finish()
         }
         .alert("Не удалось воспроизвести", isPresented: Binding(
@@ -150,180 +131,222 @@ struct PlayerView: View {
         }
     }
 
+    // MARK: Controls
+
+    /// The dark shades at the top and bottom that keep the controls readable over a bright picture,
+    /// the title, the bottom bar and the open panel. All of it goes together after three seconds
+    /// without the mouse moving.
+    @ViewBuilder
+    private var controls: some View {
+        if chrome.isVisible {
+            ZStack {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 120)
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [.clear, .black.opacity(0.5), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 210)
+                }
+                .allowsHitTesting(false)
+
+                PlayerTopBar(controller: controller, isFullScreen: session.isFullScreen)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+
+                PlayerBottomBar(
+                    session: session,
+                    look: look,
+                    focus: $focusedControl,
+                    onTogglePlay: { togglePlay(pulsing: false) },
+                    onTogglePanel: togglePanel
+                )
+                // Clicks between the buttons stay with the bar instead of pausing the video.
+                .background(Color.black.opacity(0.001).onTapGesture {})
+                .onHover { chrome.isPointerOverControls = $0 }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+
+                if let panel = chrome.panel {
+                    PlayerPanelView(panel: panel, controller: controller, chrome: chrome, look: look)
+                        .onHover { chrome.isPointerOverControls = $0 }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .padding(.trailing, 18)
+                        .padding(.top, 64)
+                        .padding(.bottom, 92)
+                        .transition(panelTransition)
+                }
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private var panelTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8))
+    }
+
+    /// Over the bottom bar while it shows, lower while it is hidden, and sized to the window: a line
+    /// at 30 points in a window 1280 wide grows to 45 on a 1920 screen.
+    private func subtitles(in size: CGSize) -> some View {
+        Group {
+            if let text = controller.subtitleText {
+                Text(text)
+                    .font(.system(size: min(max(size.width / 42, 22), 52), weight: .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .shadow(color: .black, radius: 2)
+                    .shadow(color: .black, radius: 6)
+                    .padding(.horizontal, 80)
+                    .padding(.bottom, chrome.isVisible ? 120 : 44)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private func togglePlay(pulsing: Bool) {
+        let willPlay = !controller.isPlaying
+        controller.togglePlayPause()
+        if pulsing { pulse = Pulse(symbol: willPlay ? "play.fill" : "pause.fill") }
+    }
+
+    private func togglePanel(_ panel: PlayerPanel) {
+        chrome.panel = chrome.panel == panel ? nil : panel
+        // Opened from the keyboard, the arrows start at what is chosen.
+        if chrome.panel != nil, NSApp.currentEvent?.type == .keyDown {
+            chrome.highlight = chrome.startingSpot(in: panel.columns(for: controller))
+        }
+    }
+
+    /// A click on the picture closes an open panel, or else pauses or plays, as web players do.
+    private func clickVideo() {
+        clickToggledPlayback = false
+        if chrome.panel != nil {
+            chrome.panel = nil
+            return
+        }
+        guard controller.duration > 0 else { return }
+        togglePlay(pulsing: true)
+        clickToggledPlayback = true
+    }
+
+    /// A double click fills the screen, or leaves it; the first click of the two is taken back.
+    private func doubleClickVideo() {
+        if clickToggledPlayback {
+            controller.togglePlayPause()
+            pulse = nil
+            clickToggledPlayback = false
+        }
+        session.toggleFullScreen()
+    }
+
+    /// The window's keys. An open panel takes the arrows, Return, Space and Esc; a control focused
+    /// from the keyboard keeps Space and Return for itself. Returns whether the key was used.
+    private func handle(_ key: PlayerKey) -> Bool {
+        if let panel = chrome.panel, chrome.handlePanelKey(key, columns: panel.columns(for: controller)) {
+            return true
+        }
+        switch key {
+        case .space:
+            guard focusedControl == nil else { return false }
+            togglePlay(pulsing: true)
+        case .playPause:
+            togglePlay(pulsing: true)
+        case .enter:
+            return false
+        case .left, .back:
+            controller.seek(by: -10)
+        case .right, .forward:
+            controller.seek(by: 10)
+        case .up:
+            controller.changeVolume(by: 0.1)
+        case .down:
+            controller.changeVolume(by: -0.1)
+        case .mute:
+            controller.setMuted(!controller.isMuted)
+        case .fullScreen:
+            session.toggleFullScreen()
+        case .escape:
+            guard session.isFullScreen else { return false }
+            session.toggleFullScreen()
+        }
+        return true
+    }
+}
+
+/// The symbol that flashes in the middle as the video pauses or plays on: it swells and fades. Still in
+/// «Эко» and «Минимум» and with less motion: it shows for a moment and goes.
+private struct PulseSymbol: View {
+    let symbol: String
+    let animates: Bool
+
+    @State private var isDone = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 30, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 80, height: 80)
+            .background(Circle().fill(.black.opacity(0.45)))
+            .scaleEffect(animates && isDone ? 1.25 : 1)
+            .opacity(isDone ? 0 : 1)
+            .accessibilityHidden(true)
+            .task {
+                if animates {
+                    withAnimation(.easeOut(duration: 0.55)) { isDone = true }
+                } else {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    isDone = true
+                }
+            }
+    }
+}
+
+/// «−30 с» at the left edge for a run of ← presses, «+30 с» at the right for →.
+private struct SeekHint: View {
+    let seconds: Double
+    let look: PlayerLook
+
+    var body: some View {
+        Label(Self.text(seconds), systemImage: seconds < 0 ? "gobackward" : "goforward")
+            .font(.title2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.black.opacity(0.55), in: Capsule())
+            .overlay(Capsule().strokeBorder(look.stroke))
+    }
+
     /// "+30 с", "−10 с", "+1:10" for a run of arrow presses.
-    private static func jumpText(_ seconds: Double) -> String {
+    static func text(_ seconds: Double) -> String {
         let sign = seconds < 0 ? "−" : "+"
         let size = abs(seconds)
         return sign + (size < 60 ? String(localized: "\(Int(size)) с") : size.playbackTime)
     }
+}
 
-    private var qualityMenu: some View {
-        Menu {
-            ForEach(controller.sortedQualities) { option in
-                Button {
-                    controller.switchQuality(option)
-                } label: {
-                    let title = option.isPremium ? "\(option.label) ★ Premium" : option.label
-                    if option == controller.quality {
-                        Label(title, systemImage: "checkmark")
-                    } else {
-                        Text(title)
-                    }
-                }
+/// In the window while the video floats in picture in picture.
+private struct PictureInPictureNote: View {
+    let look: PlayerLook
+    let onReturn: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "pip")
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(.white.opacity(0.6))
+                .accessibilityHidden(true)
+            Text("Видео в режиме «Картинка в картинке»")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+            Button(action: onReturn) {
+                Label("Вернуть в окно", systemImage: "pip.exit")
             }
-        } label: {
-            Label(controller.quality?.label ?? String(localized: "Качество"), systemImage: "slider.horizontal.3")
-                .labelStyle(.titleAndIcon)
+            .buttonStyle(PlayerPillButtonStyle(look: look))
         }
-        // A toolbar shows only icons by default; the current quality has to be readable.
-        .fixedSize()
-        .disabled(controller.stream == nil)
-        .help("Качество")
-        .accessibilityLabel("Качество")
-    }
-
-    private var speedMenu: some View {
-        Menu {
-            ForEach(PlayerController.speedOptions, id: \.self) { rate in
-                Button {
-                    controller.setSpeed(rate)
-                } label: {
-                    if rate == controller.speed {
-                        Label(PlayerController.speedLabel(rate), systemImage: "checkmark")
-                    } else {
-                        Text(PlayerController.speedLabel(rate))
-                    }
-                }
-            }
-        } label: {
-            Label(controller.speed == 1 ? String(localized: "Скорость") : PlayerController.speedLabel(controller.speed), systemImage: "gauge.with.dots.needle.67percent")
-                .labelStyle(.titleAndIcon)
-        }
-        .fixedSize()
-        .help("Скорость")
-        .accessibilityLabel("Скорость")
-    }
-
-    /// "12 мин · до 23:40 · ⤓45 %" beside the speed it depends on: at 2× an hour left takes half an hour.
-    /// The loaded share goes once all of the video is in. Its menu tells all of it in full and picks
-    /// what the label shows.
-    @ViewBuilder
-    private var timeLeftMenu: some View {
-        // Frozen first: while a menu is open the live values are not even read, so nothing here redraws.
-        if let shown = frozenTimeLeft ?? liveTimeLeft {
-            let timeLeft = shown.timeLeft
-            Menu {
-                Section {
-                    Button(shown.speed == 1
-                           ? String(localized: "Осталось \(timeLeft.leftText)")
-                           : String(localized: "Осталось \(timeLeft.leftText) на скорости \(PlayerController.speedLabel(shown.speed))")) {}
-                        .disabled(true)
-                    Button(String(localized: "Закончится в \(timeLeft.endText)")) {}
-                        .disabled(true)
-                    if let loaded = shown.loadedLine {
-                        Button(loaded) {}
-                            .disabled(true)
-                    }
-                }
-                Section("Показывать") {
-                    styleButton(.both, String(localized: "Сколько осталось и время окончания"))
-                    styleButton(.left, String(localized: "Только сколько осталось"))
-                    styleButton(.end, String(localized: "Только время окончания"))
-                }
-                // A button with a checkmark, like the items above; a Toggle puts its check in another column.
-                Section {
-                    Button {
-                        showsLoaded.toggle()
-                    } label: {
-                        if showsLoaded {
-                            Label("Показывать процент загрузки", systemImage: "checkmark")
-                        } else {
-                            Text("Показывать процент загрузки")
-                        }
-                    }
-                }
-            } label: {
-                Label {
-                    timeLeftTitle(shown)
-                } icon: {
-                    Image(systemName: "clock")
-                }
-                .labelStyle(.titleAndIcon)
-                .monospacedDigit()
-            }
-            .fixedSize()
-            .help(timeLeftHelp(shown))
-            .accessibilityLabel("Сколько осталось")
-        }
-    }
-
-    /// Typed, so both strings are looked up for translation rather than shown as written.
-    private func timeLeftHelp(_ shown: TimeLeftSnapshot) -> LocalizedStringKey {
-        showsLoaded && shown.loadedShare != nil
-            ? "Сколько осталось с учётом скорости и сколько видео загружено"
-            : "Сколько осталось с учётом скорости"
-    }
-
-    /// The time as picked, then the loaded share after a download arrow while it is under 100 %.
-    private func timeLeftTitle(_ shown: TimeLeftSnapshot) -> Text {
-        let time = Text(Self.timeLeftLabel(shown.timeLeft, style: timeLeftStyle))
-        guard showsLoaded, let share = shown.loadedShare else { return time }
-        return Text("\(time) · \(Image(systemName: "arrow.down.circle")) \(share)")
-    }
-
-    private static func timeLeftLabel(_ timeLeft: PlayerController.TimeLeft, style: TimeLeftStyle) -> String {
-        switch style {
-        case .both: String(localized: "\(timeLeft.leftText) · до \(timeLeft.endText)")
-        case .left: String(localized: "осталось \(timeLeft.leftText)")
-        // Not «до …»: that string is taken, as «up to …» in English.
-        case .end: String(localized: "закончится в \(timeLeft.endText)")
-        }
-    }
-
-    private func styleButton(_ style: TimeLeftStyle, _ title: String) -> some View {
-        Button {
-            timeLeftStyle = style
-        } label: {
-            if style == timeLeftStyle {
-                Label(title, systemImage: "checkmark")
-            } else {
-                Text(title)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var subtitlesMenu: some View {
-        if let subtitles = controller.stream?.subtitles, !subtitles.isEmpty {
-            Menu {
-                Button {
-                    controller.selectSubtitle(nil)
-                } label: {
-                    if controller.subtitle == nil {
-                        Label("Выключены", systemImage: "checkmark")
-                    } else {
-                        Text("Выключены")
-                    }
-                }
-                ForEach(subtitles) { track in
-                    Button {
-                        controller.selectSubtitle(track)
-                    } label: {
-                        if track == controller.subtitle {
-                            Label(track.label, systemImage: "checkmark")
-                        } else {
-                            Text(track.label)
-                        }
-                    }
-                }
-            } label: {
-                Label(controller.subtitle?.label ?? String(localized: "Субтитры"), systemImage: "captions.bubble")
-                    .labelStyle(.titleAndIcon)
-            }
-            .fixedSize()
-            .help("Субтитры")
-            .accessibilityLabel("Субтитры")
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black)
     }
 }
 
@@ -431,156 +454,3 @@ private struct ClassicSpinningRing: View {
     }
 }
 
-/// The system player view. Its own full-screen button is hidden: the window goes full screen instead,
-/// so the subtitles drawn over it stay visible.
-private struct PlayerSurface: NSViewRepresentable {
-    let player: AVPlayer
-    let onSeek: (Double) -> Void
-    /// Whether any of the window is on screen: hidden or minimized, nobody sees a frozen picture.
-    let onVisibilityChange: (Bool) -> Void
-
-    func makeNSView(context: Context) -> TitleBarHidingPlayerView {
-        let view = TitleBarHidingPlayerView()
-        view.player = player
-        view.controlsStyle = .floating
-        view.showsFullScreenToggleButton = false
-        view.speeds = PlayerController.speedOptions.map { AVPlaybackSpeed(rate: $0, localizedName: PlayerController.speedLabel($0)) }
-        view.allowsPictureInPicturePlayback = true
-        view.onSeek = onSeek
-        view.onVisibilityChange = onVisibilityChange
-        // Space, arrows and J/K/L reach the player without clicking it first.
-        DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
-        return view
-    }
-
-    func updateNSView(_ view: TitleBarHidingPlayerView, context: Context) {
-        if view.player !== player { view.player = player }
-        view.onSeek = onSeek
-        view.onVisibilityChange = onVisibilityChange
-    }
-}
-
-/// Hides the window's title bar along with the floating controls, as QuickTime does: a few seconds
-/// after the mouse stops while the video plays. It stays while paused, under the pointer or with a
-/// menu open; in full screen the system hides it.
-/// ← and → jump 10 seconds, as in web players, instead of AVPlayerView's step of a frame.
-private final class TitleBarHidingPlayerView: AVPlayerView {
-    /// Called with ±10 for the arrow keys.
-    var onSeek: ((Double) -> Void)?
-    /// Called when the window comes on screen or leaves it: minimized, hidden or covered whole.
-    var onVisibilityChange: ((Bool) -> Void)?
-
-    /// The jump for ← or →. Taken in the window's event monitor: the keys go to the player's inner
-    /// controls, not to this view. With a modifier, or for any other key, the system player keeps them.
-    private func jump(for event: NSEvent) -> Double? {
-        guard event.type == .keyDown, event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return nil }
-        switch event.keyCode {
-        case 123: return -10
-        case 124: return 10
-        default: return nil
-        }
-    }
-
-    private var monitor: Any?
-    private var observers: [NSObjectProtocol] = []
-    private var hideTimer: Timer?
-    private var openMenus = 0
-    private var isTitleBarHidden = false
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        stopWatching()
-        guard let window else { return }
-        window.acceptsMouseMovedEvents = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel, .keyDown]) { [weak self] event in
-            let handled = MainActor.assumeIsolated {
-                guard let self, event.window === self.window else { return false }
-                self.userDidSomething()
-                guard let jump = self.jump(for: event), let onSeek = self.onSeek else { return false }
-                onSeek(jump)
-                return true
-            }
-            return handled ? nil : event
-        }
-        let center = NotificationCenter.default
-        observers = [
-            center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.openMenus += 1
-                    self?.userDidSomething()
-                }
-            },
-            center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.openMenus = max(self.openMenus - 1, 0)
-                    self.userDidSomething()
-                }
-            },
-            center.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.setTitleBarHidden(false) }
-            },
-            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stopWatching() }
-            },
-            center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let window = self.window else { return }
-                    self.onVisibilityChange?(window.occlusionState.contains(.visible))
-                }
-            },
-        ]
-        onVisibilityChange?(window.occlusionState.contains(.visible))
-        userDidSomething()
-    }
-
-    private func stopWatching() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
-        hideTimer?.invalidate()
-        hideTimer = nil
-    }
-
-    private func userDidSomething() {
-        setTitleBarHidden(false)
-        scheduleHide()
-    }
-
-    private func scheduleHide() {
-        hideTimer?.invalidate()
-        hideTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.hideIfIdle() }
-        }
-    }
-
-    /// Paused or otherwise busy, it looks again later rather than waiting for the mouse.
-    private func hideIfIdle() {
-        guard let window else { return }
-        guard player?.timeControlStatus != .paused, openMenus == 0,
-              !window.styleMask.contains(.fullScreen), !isPointerOverTitleBar(window)
-        else { return scheduleHide() }
-        setTitleBarHidden(true)
-    }
-
-    private func isPointerOverTitleBar(_ window: NSWindow) -> Bool {
-        let point = window.mouseLocationOutsideOfEventStream
-        return point.y > window.contentLayoutRect.maxY && NSRect(origin: .zero, size: window.frame.size).contains(point)
-    }
-
-    /// Fades the title, toolbar and window buttons together through the view that holds them,
-    /// so the video does not move as hiding the toolbar itself would make it.
-    private func setTitleBarHidden(_ hidden: Bool) {
-        guard hidden != isTitleBarHidden, let window else { return }
-        let themeFrame = window.contentView?.superview
-        var titleBar: NSView? = window.standardWindowButton(.closeButton)
-        while let parent = titleBar?.superview, parent !== themeFrame { titleBar = parent }
-        guard let titleBar else { return }
-        isTitleBarHidden = hidden
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = hidden ? 0.4 : 0.15
-            titleBar.animator().alphaValue = hidden ? 0 : 1
-        }
-    }
-}
