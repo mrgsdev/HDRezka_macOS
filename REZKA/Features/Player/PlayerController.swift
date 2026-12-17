@@ -119,6 +119,9 @@ final class PlayerController {
     @ObservationIgnored private var seekTarget: Double?
     @ObservationIgnored private var seekHintTask: Task<Void, Never>?
     @ObservationIgnored private var isTornDown = false
+    /// Keeps the Mac and its screen from going to sleep while a video plays; nil while paused.
+    @ObservationIgnored private var awakeActivity: NSObjectProtocol?
+    @ObservationIgnored private var awakeOptions: ProcessInfo.ActivityOptions = []
     @ObservationIgnored private let watchdog = FrozenVideoWatchdog()
     /// When the picture was last brought back, to stop after a few tries in a row.
     @ObservationIgnored private var recoveries: [Date] = []
@@ -179,7 +182,10 @@ final class PlayerController {
         airPlayObservation = player.observe(\.isExternalPlaybackActive, options: [.initial, .new]) { [weak self] player, _ in
             let active = player.isExternalPlaybackActive
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.isAirPlayActive = active }
+                MainActor.assumeIsolated {
+                    self?.isAirPlayActive = active
+                    self?.updateKeepAwake()
+                }
             }
         }
         // The system player's own slider and mute button set these straight on the player: they are
@@ -488,6 +494,7 @@ final class PlayerController {
         if playing != isPlaying {
             isPlaying = playing
             updateNowPlaying()
+            updateKeepAwake()
         }
         guard player.timeControlStatus == .waitingToPlayAtSpecifiedRate, player.currentItem != nil else {
             bufferingTask?.cancel()
@@ -909,5 +916,20 @@ final class PlayerController {
         sizeObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        updateKeepAwake()
+    }
+
+    /// Nobody touches the Mac through a film, so without this it dims and goes to sleep mid-scene.
+    /// While the video plays on a TV over AirPlay only the Mac has to stay awake, not its screen.
+    /// Paused, or with the window closed, the Mac sleeps as it likes again.
+    private func updateKeepAwake() {
+        var options: ProcessInfo.ActivityOptions = []
+        if isPlaying, !isTornDown {
+            options = isAirPlayActive ? [.idleSystemSleepDisabled] : [.idleDisplaySleepDisabled, .idleSystemSleepDisabled]
+        }
+        guard options != awakeOptions else { return }
+        if let awakeActivity { ProcessInfo.processInfo.endActivity(awakeActivity) }
+        awakeActivity = options.isEmpty ? nil : ProcessInfo.processInfo.beginActivity(options: options, reason: "Video playback")
+        awakeOptions = options
     }
 }
