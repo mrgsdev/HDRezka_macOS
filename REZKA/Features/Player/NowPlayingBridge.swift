@@ -23,6 +23,7 @@ final class NowPlayingBridge {
         add(center.skipBackwardCommand) { $0.seek(by: -10) }
         add(center.nextTrackCommand) { $0.playNext() }
         let position = center.changePlaybackPositionCommand
+        position.isEnabled = true
         targets.append((position, position.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             let seconds = event.positionTime
