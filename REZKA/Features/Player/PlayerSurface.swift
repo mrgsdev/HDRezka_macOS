@@ -161,7 +161,12 @@ final class PlayerVideoView: NSView {
                 }
             },
             center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.onFullScreenChange?(false) }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    // Back in a window with the controls hidden, the title bar goes with them again.
+                    if !self.areControlsVisible { self.setTitleBarHidden(true) }
+                    self.onFullScreenChange?(false)
+                }
             },
             center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.stopWatching() }
