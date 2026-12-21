@@ -48,6 +48,9 @@ final class HomeModel {
     private(set) var isLoadingNewest = false
     /// Bumped per load so a superseded or cancelled load never overwrites a newer result.
     private var generation = 0
+    /// The last load went through to the end. One cut short, as the home page is left for another
+    /// section while it loads, has only some of the shelves: it runs again when the page is back.
+    @ObservationIgnored private var isComplete = false
     /// What the current load has brought so far, by shelf title.
     @ObservationIgnored private var loaded: [String: [MediaItem]] = [:]
     @ObservationIgnored private var firstError: Error?
@@ -78,7 +81,7 @@ final class HomeModel {
     ]
 
     func loadIfNeeded() async {
-        if shelves.isEmpty { await load() }
+        if shelves.isEmpty || !isComplete { await load() }
     }
 
     func load() async {
@@ -88,6 +91,7 @@ final class HomeModel {
 
         generation += 1
         let current = generation
+        isComplete = false
         isLoading = true
         error = nil
         loaded = [:]
@@ -108,7 +112,11 @@ final class HomeModel {
             }
         }
 
-        guard current == generation, !Task.isCancelled else { return }
+        guard current == generation, !Task.isCancelled else {
+            if current == generation { isLoading = false }
+            return
+        }
+        isComplete = true
         if shelves.isEmpty, let firstError {
             error = firstError
             AuthSession.shared.handle(firstError)
