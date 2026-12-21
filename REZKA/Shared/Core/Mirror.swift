@@ -21,8 +21,22 @@ enum Mirror {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         if !text.contains("://") { text = "https://" + text }
-        guard let components = URLComponents(string: text), let host = components.host, host.contains(".") else { return nil }
+        guard let components = URLComponents(string: text), let host = components.host?.lowercased(), host.contains("."),
+              !host.contains(where: { $0.isWhitespace || $0 == "%" }) else { return nil }
         return URL(string: "\(components.scheme ?? "https")://\(host)/")
+    }
+
+    /// What an address field shows: `rezka.ag` alone, as https goes without saying. An address with
+    /// another scheme keeps it, or it would be read back as https.
+    static func name(of url: URL) -> String {
+        guard url.scheme == "https", let host = url.host() else { return url.absoluteString }
+        return host
+    }
+
+    /// Text typed or pasted into an address field without the `https://` the field takes for granted.
+    static func droppingHTTPS(_ input: String) -> String {
+        guard let scheme = input.range(of: "https://", options: [.caseInsensitive, .anchored]) else { return input }
+        return String(input[scheme.upperBound...])
     }
 
     // MARK: Search

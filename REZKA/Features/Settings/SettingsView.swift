@@ -47,7 +47,7 @@ struct GeneralSettingsView: View {
     @Environment(AuthSession.self) private var auth
     @AppStorage(CommentWriting.key) private var writesComments = false
 
-    @State private var mirror = Mirror.current.absoluteString
+    @State private var mirror = Mirror.name(of: Mirror.current)
     @State private var mirrorStatus: String?
     @State private var foundMirrors: [URL] = []
     @State private var isSearchingMirrors = false
@@ -85,8 +85,9 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                TextField("Адрес", text: $mirror, prompt: Text("https://rezka.fi"))
+                TextField("Адрес", text: $mirror, prompt: Text(verbatim: "rezka.fi"))
                     .onSubmit(applyMirror)
+                    .onChange(of: mirror) { mirror = Mirror.droppingHTTPS(mirror) }
                 HStack {
                     Button("Применить зеркало", action: applyMirror)
                     Button("Найти рабочее зеркало") { Task { await findMirrors() } }
@@ -149,8 +150,8 @@ struct GeneralSettingsView: View {
 
     private func apply(_ url: URL) {
         Mirror.current = url
-        mirror = url.absoluteString
-        mirrorStatus = String(localized: "Сохранено: \(url.host() ?? url.absoluteString)")
+        mirror = Mirror.name(of: url)
+        mirrorStatus = String(localized: "Сохранено: \(mirror)")
         auth.refresh()
     }
 

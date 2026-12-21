@@ -6,7 +6,7 @@ struct LoginView: View {
 
     @State private var email = ""
     @State private var password = ""
-    @State private var mirror = Mirror.current.absoluteString
+    @State private var mirror = Mirror.name(of: Mirror.current)
     @State private var isLoading = false
     /// Why the last sign-in failed, under the password.
     @State private var errorText: String?
@@ -118,10 +118,18 @@ struct LoginView: View {
             ) {
                 focus = .mirror
             } field: {
-                TextField("Зеркало сайта", text: $mirror, prompt: Text(verbatim: "https://rezka.fi"))
-                    .autocorrectionDisabled()
-                    .focused($focus, equals: .mirror)
-                    .onSubmit { applyMirror() }
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    // Only the site's name is typed: this stands before it, unless another scheme does.
+                    if !mirror.contains("://") {
+                        Text(verbatim: "https://")
+                            .foregroundStyle(.white.opacity(0.45))
+                            .accessibilityHidden(true)
+                    }
+                    TextField("Зеркало сайта", text: $mirror, prompt: Text(verbatim: "rezka.fi"))
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .mirror)
+                        .onSubmit { applyMirror() }
+                }
             }
             .padding(.top, 56)
 
@@ -160,6 +168,7 @@ struct LoginView: View {
         .onChange(of: email) { clearSignInError() }
         .onChange(of: password) { clearSignInError() }
         .onChange(of: mirror) {
+            mirror = Mirror.droppingHTTPS(mirror)
             invalid.remove(.mirror)
             mirrorError = nil
         }
@@ -238,7 +247,7 @@ struct LoginView: View {
     private func applyMirror() -> Bool {
         if let url = Mirror.normalize(mirror) {
             Mirror.current = url
-            mirror = url.absoluteString
+            mirror = Mirror.name(of: url)
             mirrorError = nil
             invalid.remove(.mirror)
             auth.refresh()
@@ -253,6 +262,8 @@ struct LoginView: View {
 
     private func signIn() async {
         guard !isLoading, !email.isEmpty, !password.isEmpty else { return }
+        // What the last attempt said is about the last attempt.
+        clearSignInError()
         // The password goes to the address in the field or nowhere, not to the mirror from before.
         guard applyMirror() else {
             focus = .mirror

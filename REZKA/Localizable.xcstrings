@@ -583,16 +583,6 @@
         }
       }
     },
-    "https://rezka.fi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "https://rezka.fi"
-          }
-        }
-      }
-    },
     "id новой папки": {
       "localizations": {
         "en": {
