@@ -168,7 +168,14 @@ struct StatsView: View {
 
     private func shift(_ step: Int) {
         let component: Calendar.Component = span == .month ? .month : .year
-        anchor = calendar.date(byAdding: component, value: step, to: anchor) ?? anchor
+        anchor = Self.withinRecap(calendar.date(byAdding: component, value: step, to: anchor) ?? anchor)
+    }
+
+    /// A step of a year keeps the month: from January 2027 to January 2026, before «Итоги» began, or
+    /// from December 2026 to a December still to come. Switched to months, the page would open there,
+    /// with no end to going further.
+    static func withinRecap(_ date: Date, now: Date = Date()) -> Date {
+        min(max(date, WatchStats.firstDay), now)
     }
 
     // MARK: Summary
