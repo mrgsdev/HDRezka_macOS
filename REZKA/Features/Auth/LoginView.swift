@@ -68,7 +68,7 @@ struct LoginView: View {
             .padding(.top, 36)
 
             TextField("https://rezka.fi", text: $mirror)
-                .onSubmit(applyMirror)
+                .onSubmit { applyMirror() }
                 .loginField()
                 .padding(.top, 14)
 
@@ -130,20 +130,24 @@ struct LoginView: View {
         Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
     }
 
-    private func applyMirror() {
+    /// Returns whether the address can be used; if not, says so.
+    @discardableResult
+    private func applyMirror() -> Bool {
         if let url = Mirror.normalize(mirror) {
             Mirror.current = url
             mirror = url.absoluteString
             errorText = nil
             auth.refresh()
-        } else {
-            errorText = String(localized: "Некорректный адрес зеркала")
+            return true
         }
+        errorText = String(localized: "Некорректный адрес зеркала")
+        return false
     }
 
     private func signIn() async {
         guard !isLoading, !email.isEmpty, !password.isEmpty else { return }
-        applyMirror()
+        // The password goes to the address in the field or nowhere, not to the mirror from before.
+        guard applyMirror() else { return }
         isLoading = true
         errorText = nil
         do {
