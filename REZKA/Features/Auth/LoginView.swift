@@ -294,13 +294,17 @@ private struct Backdrop: View {
     let name: String
 
     var body: some View {
-        Image(name)
-            .resizable()
-            .scaledToFill()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Over a color, which is the window's size whatever the photo's shape: the photo on its own came
+        // out a little short of the window in some.
+        Color.black
+            .overlay {
+                Image(name)
+                    .resizable()
+                    .scaledToFill()
+                    .id(name)
+                    .transition(.opacity)
+            }
             .clipped()
-            .id(name)
-            .transition(.opacity)
             .overlay(Color.black.opacity(0.45))
             .overlay(
                 RadialGradient(
@@ -308,7 +312,6 @@ private struct Backdrop: View {
                     center: .center, startRadius: 0, endRadius: 520
                 )
             )
-            .background(.black)
             .ignoresSafeArea()
     }
 }
