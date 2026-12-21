@@ -104,6 +104,9 @@ final class RouletteModel {
         guard poolKey != key else { return }
         loadID += 1
         let load = loadID, key = key
+        // The old titles are not for these filters, nor for a new kid mode age: a roll must not draw
+        // from them while the new ones load. The reel stays in view meanwhile.
+        pool = []
         phase = .loading
         error = nil
         isEmptyForAge = false
@@ -118,6 +121,7 @@ final class RouletteModel {
         } catch is EmptyForAge {
             guard load == loadID else { return }
             reel = []
+            position = 0
             isEmptyForAge = true
             phase = .idle
         } catch {
@@ -141,7 +145,8 @@ final class RouletteModel {
         guard !isBusy else { return }
         if poolKey != key || pool.isEmpty {
             await prepare()
-            guard !pool.isEmpty else { return }
+            // Nothing for these filters, or a newer load took over and is still on its way.
+            guard !pool.isEmpty, poolKey == key, !reel.isEmpty else { return }
         }
 
         // Keep the cards in view where they are, then lay new ones after them; the pick lands well ahead,
