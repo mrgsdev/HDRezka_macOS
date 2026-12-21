@@ -165,10 +165,12 @@ final class ParentalControl {
         return Self.allowsUnrated(kind: kind, genres: genres, limit: limit)
     }
 
-    /// For a player window reopened with the app: the title's age as last seen.
-    func allows(postId: String) -> Bool {
+    /// Whether a player window may play: the title's age as last seen, or, for a title whose page
+    /// gives none, the same judgement by kind and genres that let its page offer to play it.
+    func allows(_ request: PlaybackRequest) -> Bool {
         guard let limit else { return true }
-        return AgeBook.age(postId: postId).map { $0 <= limit.rawValue } ?? (limit.allowedUnratedGenres == nil)
+        if let age = AgeBook.age(postId: request.postId) { return age <= limit.rawValue }
+        return Self.allowsUnrated(kind: request.kind ?? .unknown, genres: request.genres ?? [], limit: limit)
     }
 
     private static func allowsUnrated(kind: MediaKind, genres: [String], limit: AgeLimit) -> Bool {

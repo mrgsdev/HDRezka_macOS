@@ -147,7 +147,7 @@ struct SystemPlayerView: View {
         .onAppear {
             controller.onClose = { dismiss() }
             // A window brought back with the app, for a title kid mode now hides.
-            guard ParentalControl.shared.allows(postId: controller.request.postId) else { return dismiss() }
+            guard ParentalControl.shared.allows(controller.request) else { return dismiss() }
             controller.start()
         }
         .onDisappear {
