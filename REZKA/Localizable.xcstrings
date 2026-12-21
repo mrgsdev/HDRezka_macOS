@@ -2201,6 +2201,16 @@
         }
       }
     },
+    "Забыли пароль?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgot password?"
+          }
+        }
+      }
+    },
     "Заготовки вместо спиннера, карточка фильма на фоне цветов постера": {
       "localizations": {
         "en": {
@@ -4527,6 +4537,16 @@
         }
       }
     },
+    "Показать пароль": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Password"
+          }
+        }
+      }
+    },
     "Показать спойлер": {
       "localizations": {
         "en": {
@@ -6376,6 +6396,16 @@
         }
       }
     },
+    "Фильмы и сериалы на Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movies and TV shows on your Mac"
+          }
+        }
+      }
+    },
     "Фильмы шести разных десятилетий.": {
       "localizations": {
         "en": {
@@ -7638,6 +7668,16 @@
         }
       }
     },
+    "Скрыть пароль": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Password"
+          }
+        }
+      }
+    },
     "Настроить боковое меню…": {
       "localizations": {
         "en": {
@@ -8354,6 +8394,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write on Telegram…"
+          }
+        }
+      }
+    },
+    "Написать на pswd@hdrezka.org": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write to pswd@hdrezka.org"
           }
         }
       }
