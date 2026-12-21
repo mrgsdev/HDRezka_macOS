@@ -445,10 +445,15 @@ private struct RouletteResult: View {
 
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isClassicLayout {
-            classicBody
-        } else {
-            cinemaBody
+        Group {
+            if DesignVersion.isClassicLayout {
+                classicBody
+            } else {
+                cinemaBody
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .dubChangedInPlayer)) { note in
+            Task { await model.dubChanged(note) }
         }
     }
 

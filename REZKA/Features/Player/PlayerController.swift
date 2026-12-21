@@ -14,6 +14,8 @@ final class PlayerController {
     static let speedOptions: [Float] = [0.5, 1, 1.25, 1.5, 1.75, 2]
 
     private(set) var request: PlaybackRequest
+    /// The dub the window was opened with, to tell the title's page when another one was picked here.
+    @ObservationIgnored private let openedWith: Translator
     let player = AVPlayer()
     private(set) var stream: StreamInfo?
     private(set) var quality: StreamQuality?
@@ -150,6 +152,7 @@ final class PlayerController {
 
     init(request: PlaybackRequest) {
         self.request = request
+        openedWith = request.translator
         let defaults = UserDefaults.standard
         volume = defaults.object(forKey: Self.volumeKey) as? Float ?? 1
         isMuted = defaults.bool(forKey: Self.mutedKey)
@@ -937,6 +940,9 @@ final class PlayerController {
         recordProgress(force: true)
         // Once the final position reaches the site, let "continue watching" refresh.
         let save = remoteSaveTask
+        if request.translator != openedWith {
+            NotificationCenter.default.post(name: .dubChangedInPlayer, object: nil, userInfo: ["postId": request.postId, "translatorId": request.translator.id])
+        }
         Task {
             await save?.value
             NotificationCenter.default.post(name: .watchHistoryChanged, object: nil)

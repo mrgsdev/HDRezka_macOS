@@ -46,6 +46,9 @@ struct DetailsView: View {
         }
         .navigationTitle(model.details?.title ?? item.title)
         .task { await model.loadIfNeeded() }
+        .onReceive(NotificationCenter.default.publisher(for: .dubChangedInPlayer)) { note in
+            Task { await model.dubChanged(note) }
+        }
         .alert("Новая папка закладок", isPresented: $isCreatingFolder) {
             TextField("Название", text: $newFolderName)
             Button("Создать и добавить") {
