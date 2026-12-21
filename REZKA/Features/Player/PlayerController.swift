@@ -263,7 +263,10 @@ final class PlayerController {
         // list rather than offer a file of the episode before.
         stream = nil
         timeLeft = nil
+        seekTarget = nil
         resetRecovery()
+        // A track of the last episode still on its way is not this one's.
+        subtitleTask?.cancel()
         cues = []
         subtitleText = nil
 
@@ -394,6 +397,8 @@ final class PlayerController {
     }
 
     private func itemDidFinish() {
+        // The video of the episode before, while the next one is looked up.
+        guard stream != nil else { return }
         guard !isPreviewClip else {
             // A premium-quality teaser ended: keep the episode unwatched.
             onClose?()
@@ -411,7 +416,8 @@ final class PlayerController {
 
     /// Space, a click on the video, the play button and the media key.
     func togglePlayPause() {
-        guard player.currentItem != nil, !isTornDown else { return }
+        // Nor the last episode's video while the next one is looked up: that one plays by itself.
+        guard player.currentItem != nil, stream != nil, !isTornDown else { return }
         if player.timeControlStatus == .paused {
             // `play()` resumes at `defaultRate`, the chosen speed.
             player.play()
@@ -448,7 +454,7 @@ final class PlayerController {
     /// Quick jumps add up from where the last one is headed, not from where the picture still is.
     @discardableResult
     private func jump(to seconds: Double) -> Bool {
-        guard player.currentItem?.status == .readyToPlay, pendingSeek == nil else { return false }
+        guard stream != nil, player.currentItem?.status == .readyToPlay, pendingSeek == nil else { return false }
         watchdog.reset()
         let end = currentDuration > 0 ? currentDuration - 1 : .greatestFiniteMagnitude
         let target = min(max(seconds, 0), end)
@@ -571,17 +577,23 @@ final class PlayerController {
 
     // MARK: Progress
 
+    /// Where the episode on screen is. 0 while the next one is looked up: the video still in the player
+    /// is the one before, and its place and length are not this one's. It stays there rather than being
+    /// taken out, so picture in picture goes on into the next episode.
     private var currentPosition: Double {
+        guard stream != nil else { return 0 }
         let seconds = player.currentTime().seconds
         return seconds.isFinite ? seconds : 0
     }
 
     private var currentDuration: Double {
+        guard stream != nil else { return 0 }
         let seconds = player.currentItem?.duration.seconds ?? 0
         return seconds.isFinite ? seconds : 0
     }
 
     private func tick(_ time: Double) {
+        guard stream != nil else { return }
         if time.isFinite, seekTarget == nil, pendingSeek == nil, !isRecovering, time != position { position = time }
         // Another quality or dub of the same episode has no length until it is ready: the old one
         // stays meanwhile. The next episode sets it to 0 itself.
@@ -729,9 +741,7 @@ final class PlayerController {
 
     private func recordProgress(force: Bool = false, finished: Bool = false) {
         let duration = currentDuration
-        // No stream while the next episode is looked up: the item still in the player is the one
-        // before, and its place is not this episode's.
-        guard stream != nil, duration > 0, pendingSeek == nil, !isPreviewClip else { return }
+        guard duration > 0, pendingSeek == nil, !isPreviewClip else { return }
         let position = finished ? duration : seekTarget ?? currentPosition
         guard position > 0 else { return }
         lastLocalSave = Date()
