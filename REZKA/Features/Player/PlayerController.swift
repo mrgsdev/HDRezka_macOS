@@ -284,7 +284,9 @@ final class PlayerController {
                 self.stream = stream
                 play(quality, at: startAt ?? savedPosition())
                 restoreSubtitle()
-            } catch is CancellationError {
+            } catch where error.isCancellation {
+                // Another episode asked for, or the window closed: URLSession says so with its own
+                // error, which is no failure to show.
             } catch {
                 isLoading = false
                 AuthSession.shared.handle(error)
@@ -861,7 +863,7 @@ final class PlayerController {
                 self.play(quality, at: position, autoplay: autoplay)
                 self.restoreSubtitle()
                 self.updateNowPlaying()
-            } catch is CancellationError {
+            } catch where error.isCancellation {
             } catch {
                 guard let self else { return }
                 self.pendingTranslator = nil
