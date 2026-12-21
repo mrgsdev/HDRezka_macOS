@@ -32,6 +32,9 @@ final class DetailsModel {
     private(set) var isLoadingComments = false
     private(set) var commentsError: Error?
     private var commentsPage = 0
+    /// Bumped when the reviews load again from the first page: a page still on its way from before
+    /// belongs to the old list and is dropped.
+    private var commentsGeneration = 0
     /// Comments whose like is on its way to the site.
     private(set) var likingComments: Set<String> = []
     /// The account's own comments being deleted.
@@ -205,18 +208,21 @@ final class DetailsModel {
         guard let details, !isLoadingComments, commentsPage == 0 || hasMoreComments else { return }
         isLoadingComments = true
         commentsError = nil
+        let generation = commentsGeneration
         do {
             let page = try await RezkaClient.shared.comments(postId: details.postId, page: commentsPage + 1)
+            guard generation == commentsGeneration else { return }
             // A thread can straddle pages; keep the first copy of a comment.
             let known = Set(comments.map(\.id))
             comments += page.items.filter { !known.contains($0.id) }
             hasMoreComments = page.hasMore
             commentsPage += 1
         } catch where !error.isCancellation {
+            guard generation == commentsGeneration else { return }
             commentsError = error
             AuthSession.shared.handle(error)
         } catch {}
-        isLoadingComments = false
+        if generation == commentsGeneration { isLoadingComments = false }
     }
 
     /// Sends a review of the title, or a reply. Returns whether the site took it, so the field can be
@@ -297,10 +303,13 @@ final class DetailsModel {
     }
 
     private func reloadComments() async {
+        commentsGeneration += 1
         comments = []
         commentsPage = 0
         hasMoreComments = false
         commentsError = nil
+        // A page of the old list may still be loading: this load doesn't wait for it.
+        isLoadingComments = false
         await loadMoreComments()
     }
 
