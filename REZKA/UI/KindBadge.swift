@@ -39,6 +39,8 @@ struct KindBadge: View {
                             isOverCard = inside
                             follow()
                         }
+                        // Closed with Esc, the card goes from under the pointer and never hears it leave.
+                        .onDisappear { isOverCard = false }
                 }
                 // Off the poster's corner, so the chip floats over it; the first design's tab sits in it.
                 .padding(DesignVersion.isClassicLayout ? 0 : 8)

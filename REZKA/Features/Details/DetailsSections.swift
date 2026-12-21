@@ -29,6 +29,8 @@ struct DubPopularityLink: View {
                     overTable = inside
                     hoverChanged()
                 }
+                // Closed by a click on a row, the table goes from under the pointer and never hears it leave.
+                .onDisappear { overTable = false }
             }
     }
 
