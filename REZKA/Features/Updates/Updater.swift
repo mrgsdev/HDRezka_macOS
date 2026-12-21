@@ -229,7 +229,8 @@ final class Updater {
         installTask = Task {
             do {
                 try await download(release, allowingOlder: allowingOlder, newest: newest)
-            } catch is CancellationError {
+            } catch where error.isCancellation {
+                // «Отмена» or the window closing; the download says so with URLSession's own error.
             } catch {
                 Self.log.error("update failed: \(error.localizedDescription, privacy: .public)")
                 state = .failed(error.localizedDescription, release: release)
