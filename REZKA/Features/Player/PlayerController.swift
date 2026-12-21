@@ -725,7 +725,9 @@ final class PlayerController {
 
     private func recordProgress(force: Bool = false, finished: Bool = false) {
         let duration = currentDuration
-        guard duration > 0, pendingSeek == nil, !isPreviewClip else { return }
+        // No stream while the next episode is looked up: the item still in the player is the one
+        // before, and its place is not this episode's.
+        guard stream != nil, duration > 0, pendingSeek == nil, !isPreviewClip else { return }
         let position = finished ? duration : seekTarget ?? currentPosition
         guard position > 0 else { return }
         lastLocalSave = Date()
