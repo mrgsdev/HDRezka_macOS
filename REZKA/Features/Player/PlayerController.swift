@@ -564,6 +564,8 @@ final class PlayerController {
             let cues = WebVTT.parse(text)
             guard let self, !Task.isCancelled, subtitle == track else { return }
             self.cues = cues
+            // Paused, no tick comes to show the line on screen now.
+            subtitleText = WebVTT.text(at: seekTarget ?? pendingSeek ?? currentPosition, in: cues)
         }
     }
 
