@@ -91,13 +91,14 @@ enum QualityPreference {
     }
 
     /// Picks the preferred quality if present, otherwise the best one not above it.
-    /// Without Premium, premium qualities are only used when chosen explicitly: they are teasers.
+    /// Without Premium, premium qualities are teasers of a minute, left out even when one is preferred,
+    /// as from the time of a subscription; only a video with nothing else plays one.
     static func pick(from qualities: [StreamQuality], allowPremium: Bool) -> StreamQuality? {
         let sorted = qualities.sorted { $0.rank > $1.rank }
         let preferred = current
-        if let exact = sorted.first(where: { $0.label.caseInsensitiveCompare(preferred) == .orderedSame }) { return exact }
         let free = allowPremium ? sorted : sorted.filter { !$0.isPremium }
         let pool = free.isEmpty ? sorted : free
+        if let exact = pool.first(where: { $0.label.caseInsensitiveCompare(preferred) == .orderedSame }) { return exact }
         if preferred == options[0] { return pool.first }
         let target = StreamQuality(label: preferred, url: Mirror.fallback, fallbackURL: nil).rank
         return pool.first { $0.rank <= target } ?? pool.last

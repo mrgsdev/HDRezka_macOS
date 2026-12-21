@@ -550,8 +550,14 @@ final class PlayerController {
         (stream?.qualities ?? []).sorted { $0.rank > $1.rank }
     }
 
+    /// Without Premium a premium quality plays a teaser of a minute, then the window closes. The one
+    /// playing stays open to choice: it plays only when there is nothing else.
+    func isLocked(_ option: StreamQuality) -> Bool {
+        option.isPremium && !AuthSession.shared.isPremium && option != quality
+    }
+
     func switchQuality(_ option: StreamQuality) {
-        guard option != quality else { return }
+        guard option != quality, !isLocked(option) else { return }
         resetRecovery()
         QualityPreference.current = option.label
         play(option, at: seekTarget ?? currentPosition, autoplay: isPlaying)
@@ -869,7 +875,7 @@ final class PlayerController {
                 try Task.checkCancellation()
                 guard let self, !self.isTornDown else { return }
                 // The same quality when the dub has it, else as at the start.
-                guard let quality = stream.qualities.first(where: { $0.label == self.quality?.label })
+                guard let quality = stream.qualities.first(where: { $0.label == self.quality?.label && (!$0.isPremium || AuthSession.shared.isPremium) })
                     ?? QualityPreference.pick(from: stream.qualities, allowPremium: AuthSession.shared.isPremium)
                 else { throw RezkaError.noStreams }
                 // While the episode is still being looked up, at the start or after «Следующая серия»,

@@ -199,6 +199,7 @@ struct SystemPlayerView: View {
                         Text(title)
                     }
                 }
+                .disabled(controller.isLocked(option))
             }
         } label: {
             Label(controller.quality?.label ?? String(localized: "Качество"), systemImage: "slider.horizontal.3")

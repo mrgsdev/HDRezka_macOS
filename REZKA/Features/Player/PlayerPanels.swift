@@ -86,12 +86,15 @@ extension PlayerPanel {
     @MainActor
     private func qualities(_ controller: PlayerController) -> PanelColumn {
         let options = controller.sortedQualities.map { quality in
-            PanelOption(
+            let isLocked = controller.isLocked(quality)
+            return PanelOption(
                 id: "quality-\(quality.id)",
                 title: quality.label,
                 detail: quality.isPremium ? "★ Premium" : nil,
                 isPremium: quality.isPremium,
-                isSelected: quality == controller.quality
+                isSelected: quality == controller.quality,
+                isEnabled: !isLocked,
+                help: isLocked ? String(localized: "Только для HDrezka Premium") : nil
             ) {
                 controller.switchQuality(quality)
             }

@@ -56,6 +56,7 @@ struct PlayerCommands: Commands {
                         get: { controller?.quality == quality },
                         set: { _ in controller?.switchQuality(quality) }
                     ))
+                    .disabled(controller?.isLocked(quality) == true)
                 }
             }
             .disabled(controller?.stream == nil)
