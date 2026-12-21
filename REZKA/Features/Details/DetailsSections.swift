@@ -248,6 +248,15 @@ struct SiteRatingView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Рейтинг на сайте")
             .accessibilityValue("\(rating.value.formatted(.number.precision(.fractionLength(2)).locale(AppLanguage.locale))) из 10")
+            // The stars take a vote only from the pointer: VoiceOver gets them as actions, each asking
+            // first, as a click does.
+            .accessibilityActions {
+                if rating.canVote, myRating == nil, !isRating {
+                    ForEach(1...10, id: \.self) { score in
+                        Button("Оценить на \(score)") { onRate(score) }
+                    }
+                }
+            }
             .accessibilityIdentifier("siteRating")
     }
 
