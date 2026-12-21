@@ -105,8 +105,10 @@ final class RouletteModel {
         loadID += 1
         let load = loadID, key = key
         // The old titles are not for these filters, nor for a new kid mode age: a roll must not draw
-        // from them while the new ones load. The reel stays in view meanwhile.
+        // from them while the new ones load. The reel stays in view meanwhile. Their key goes too, or
+        // going back to those settings would count as loaded with nothing in.
         pool = []
+        poolKey = nil
         phase = .loading
         error = nil
         isEmptyForAge = false
