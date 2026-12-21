@@ -9,10 +9,18 @@ final class NowPlayingBridge {
     private var targets: [(MPRemoteCommand, Any)] = []
     /// Another player window may have taken over since; only the latest one clears what is shown.
     private static weak var current: NowPlayingBridge?
+    /// Every player window's bridge, oldest first: when the one in charge closes, the one opened
+    /// before it takes over again.
+    private static var running: [WeakBridge] = []
+
+    private struct WeakBridge {
+        weak var bridge: NowPlayingBridge?
+    }
 
     func start(for controller: PlayerController) {
         self.controller = controller
         Self.current = self
+        Self.running.append(WeakBridge(bridge: self))
         let center = MPRemoteCommandCenter.shared()
         add(center.togglePlayPauseCommand) { $0.togglePlayPause() }
         add(center.playCommand) { $0.setPlaying(true) }
@@ -67,7 +75,14 @@ final class NowPlayingBridge {
     func stop() {
         for (command, target) in targets { command.removeTarget(target) }
         targets = []
+        Self.running.removeAll { $0.bridge == nil || $0.bridge === self }
         guard Self.current === self else { return }
+        // A window still open takes Control Center and the media keys back, with what it plays.
+        if let next = Self.running.last?.bridge, let controller = next.controller {
+            Self.current = next
+            controller.updateNowPlaying()
+            return
+        }
         Self.current = nil
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = nil

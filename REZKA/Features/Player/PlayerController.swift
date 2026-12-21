@@ -884,8 +884,9 @@ final class PlayerController {
     // MARK: Now Playing
 
     /// Tells the system what plays, for Control Center and the media keys, as the system player did.
-    /// It counts the seconds on from the rate itself, so this is needed only when something changes.
-    private func updateNowPlaying() {
+    /// It counts the seconds on from the rate itself, so this is needed only when something changes,
+    /// or when this window takes over again from another player window that closed.
+    func updateNowPlaying() {
         guard !isTornDown else { return }
         lastNowPlayingUpdate = Date()
         nowPlaying.update(
