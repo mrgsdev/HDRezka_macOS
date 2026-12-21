@@ -462,18 +462,23 @@ final class PlayerController {
 
     // MARK: Sound
 
+    /// The slider. Dragged with the sound off, it brings the sound back at the level set.
     func setVolume(_ value: Float) {
-        volume = min(max(value, 0), 1)
-        player.volume = volume
-        UserDefaults.standard.set(volume, forKey: Self.volumeKey)
-        // Turning it up brings the sound back, as the system's volume does.
+        storeVolume(value)
         if isMuted, volume > 0 { setMuted(false) }
     }
 
-    /// ↑ and ↓. Up with the sound off brings it back from where it was, a step louder.
+    /// ↑ and ↓. Up with the sound off brings it back from where it was, a step louder, as the system's
+    /// volume does; down only makes it quieter and leaves the sound off.
     func changeVolume(by step: Float) {
+        storeVolume(volume + step)
         if isMuted, step > 0 { setMuted(false) }
-        setVolume(volume + step)
+    }
+
+    private func storeVolume(_ value: Float) {
+        volume = min(max(value, 0), 1)
+        player.volume = volume
+        UserDefaults.standard.set(volume, forKey: Self.volumeKey)
     }
 
     func setMuted(_ muted: Bool) {
