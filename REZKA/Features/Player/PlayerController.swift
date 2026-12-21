@@ -441,7 +441,7 @@ final class PlayerController {
 
     /// ← and → in the player: moves by `seconds` within the episode and adds the run up on screen.
     func seek(by seconds: Double) {
-        guard jump(to: (seekTarget ?? currentPosition) + seconds) else { return }
+        guard jump(to: (seekTarget ?? pendingSeek ?? currentPosition) + seconds) else { return }
         seekHint = (seekHint ?? 0) + seconds
         seekHintTask?.cancel()
         seekHintTask = Task { [weak self] in
@@ -456,11 +456,20 @@ final class PlayerController {
         jump(to: seconds)
     }
 
-    /// Starts a jump unless the video isn't ready or is still on its way to its starting place.
+    /// Starts a jump, or, while another quality or dub of the video loads, moves the place it is to
+    /// start from. Before the length is known there is nowhere to jump.
     /// Quick jumps add up from where the last one is headed, not from where the picture still is.
     @discardableResult
     private func jump(to seconds: Double) -> Bool {
-        guard stream != nil, player.currentItem?.status == .readyToPlay, pendingSeek == nil else { return false }
+        guard stream != nil, let item = player.currentItem, item.status != .failed else { return false }
+        guard item.status == .readyToPlay, pendingSeek == nil else {
+            guard duration > 0 else { return false }
+            let target = min(max(seconds, 0), duration - 1)
+            pendingSeek = target
+            position = target
+            updateTimeLeft()
+            return true
+        }
         watchdog.reset()
         let end = currentDuration > 0 ? currentDuration - 1 : .greatestFiniteMagnitude
         let target = min(max(seconds, 0), end)
