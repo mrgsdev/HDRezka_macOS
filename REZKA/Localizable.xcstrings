@@ -4157,6 +4157,16 @@
         }
       }
     },
+    "Первый год": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First year"
+          }
+        }
+      }
+    },
     "Первый час": {
       "localizations": {
         "en": {
@@ -4651,6 +4661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Latest"
+          }
+        }
+      }
+    },
+    "Последний год": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last year"
           }
         }
       }

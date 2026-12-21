@@ -689,6 +689,8 @@ private struct YearRangeSlider: View {
             }
             .font(.caption.monospacedDigit())
             .foregroundStyle(.secondary)
+            // The handles below say the same.
+            .accessibilityHidden(true)
 
             GeometryReader { proxy in
                 let track = proxy.size.width - handle
@@ -708,20 +710,34 @@ private struct YearRangeSlider: View {
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("years")).onChanged { value in
                             range = min(year(value.location.x - handle / 2), range.upperBound)...range.upperBound
                         })
+                        .accessibilityElement()
+                        .accessibilityLabel("Первый год")
+                        .accessibilityValue(Text(verbatim: String(range.lowerBound)))
+                        .accessibilityAdjustableAction { direction in
+                            let first = range.lowerBound + (direction == .increment ? 1 : -1)
+                            range = min(max(first, bounds.lowerBound), range.upperBound)...range.upperBound
+                        }
                     knob
                         .offset(x: x(range.upperBound))
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("years")).onChanged { value in
                             range = range.lowerBound...max(year(value.location.x - handle / 2), range.lowerBound)
                         })
+                        .accessibilityElement()
+                        .accessibilityLabel("Последний год")
+                        .accessibilityValue(Text(verbatim: String(range.upperBound)))
+                        .accessibilityAdjustableAction { direction in
+                            let last = range.upperBound + (direction == .increment ? 1 : -1)
+                            range = range.lowerBound...max(min(last, bounds.upperBound), range.lowerBound)
+                        }
                 }
                 .frame(maxHeight: .infinity)
                 .coordinateSpace(.named("years"))
             }
             .frame(height: handle + 4)
         }
-        .accessibilityElement(children: .ignore)
+        // The two handles are VoiceOver's own, each moved a year at a time: dragging is all the pointer has.
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Годы")
-        .accessibilityValue(Text(verbatim: "\(range.lowerBound)–\(range.upperBound)"))
     }
 
     private var knob: some View {
