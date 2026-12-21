@@ -54,6 +54,8 @@ final class HomeModel {
     /// What the current load has brought so far, by shelf title.
     @ObservationIgnored private var loaded: [String: [MediaItem]] = [:]
     @ObservationIgnored private var firstError: Error?
+    /// The section the current load asked for the newest shelf.
+    @ObservationIgnored private var loadingSection = NewestSection.all
 
     private enum Source {
         /// The site's home page slider of recently added titles and episodes.
@@ -97,6 +99,7 @@ final class HomeModel {
         loaded = [:]
         firstError = nil
         let newest = newestSection
+        loadingSection = newest
 
         // Shelves appear as they arrive; RezkaClient limits how many requests run at once.
         // Each result goes through `receive` on the model: collected in locals captured by the group's
@@ -131,6 +134,8 @@ final class HomeModel {
         guard load == generation, !Task.isCancelled else { return }
         switch result {
         case let .success(items):
+            // Another section was picked meanwhile and is in already: this answer is for the one before.
+            if title == Self.newestTitle, loadingSection != newestSection, loaded[title] != nil { return }
             loaded[title] = items
             arrangeShelves()
         case let .failure(error) where !error.isCancellation && title != Self.continueTitle:
