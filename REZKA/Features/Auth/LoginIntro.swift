@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The first screen before signing in, a short film in one take: the REZKA wordmark is pulled into
-/// a dot just past its last letter, the dot stretches into a «Войти» pill, the pill rounds into a
+/// a dot just past its last letter, the dot stretches into the «Войти» button, the button rounds into a
 /// camera shutter that opens on a still, and the circle grows over the window until the still is the
 /// sign-in screen's background.
 struct LoginIntro: View {
@@ -56,7 +56,7 @@ struct LoginIntro: View {
         /// The dot showing where the letters vanish.
         static let dot = (1.35, 1.55)
         static let pop = (1.5, 1.78)
-        static let pill = (1.8, 2.5)
+        static let button = (1.8, 2.5)
         static let label = (2.5, 2.9)
         static let round = (3.25, 3.75)
         static let iris = (3.45, 4.1)
@@ -75,7 +75,7 @@ struct LoginIntro: View {
             }
 
             // The dot leaves a trail as it runs to the middle.
-            if time > Beat.pill.0, time < Beat.pill.1 {
+            if time > Beat.button.0, time < Beat.button.1 {
                 let now = shape(at: time, stage: stage)
                 ForEach([3, 2, 1], id: \.self) { lag in
                     let box = shape(at: time - Double(lag) * 0.035, stage: stage)
@@ -92,14 +92,14 @@ struct LoginIntro: View {
                 still(at: time, stage: stage)
             }
             if time > Beat.dot.0, open < 1 {
-                pill(at: time, open: open, stage: stage)
+                button(at: time, open: open, stage: stage)
             }
         }
         .frame(width: stage.size.width, height: stage.size.height)
     }
 
     /// The wordmark and the line under it; the letters shrink into the dot, leaving a trail. The dot
-    /// itself is the pill, drawn on its own.
+    /// itself is the button, drawn on its own.
     private func wordmark(at time: Double, stage: Stage) -> some View {
         let shown = Self.easeOut(Self.progress(time, Beat.wordIn))
         let pull = Self.easeIn(Self.progress(time, Beat.collapse))
@@ -133,9 +133,9 @@ struct LoginIntro: View {
         }
     }
 
-    /// The dot, then the pink pill with «Войти» rising into it, then the shutter closing over it and
+    /// The dot, then the pink button with «Войти» rising into it, then the shutter closing over it and
     /// opening on the still.
-    private func pill(at time: Double, open: Double, stage: Stage) -> some View {
+    private func button(at time: Double, open: Double, stage: Stage) -> some View {
         let box = shape(at: time, stage: stage)
         let rise = Self.easeOut(Self.progress(time, Beat.label))
         let fade = Self.progress(time, (Beat.round.0, Beat.round.0 + 0.2))
@@ -186,32 +186,32 @@ struct LoginIntro: View {
         .position(stage.center)
     }
 
-    /// The dot's way through the film: a dot, a pill, a round shutter, and a circle wider than the
+    /// The dot's way through the film: a dot, a button, a round shutter, and a circle wider than the
     /// window.
     private func shape(at time: Double, stage: Stage) -> Box {
         let dot = Box(center: stage.dot, round: stage.dotSide)
-        if time < Beat.pill.0 {
+        if time < Beat.button.0 {
             // Out of the vanishing letters, with a small swell as the last of them land in it.
             let grown = Self.easeOut(Self.progress(time, Beat.dot))
             return dot.scaled(grown * (1 + 0.3 * sin(.pi * Self.progress(time, Beat.pop))))
         }
 
-        let pill = Box(center: stage.center, width: stage.pill.width, height: stage.pill.height, corner: stage.pill.height / 2)
+        let button = Box(center: stage.center, width: stage.button.width, height: stage.button.height, corner: LoginControl.corner * stage.unit)
         if time < Beat.round.0 {
-            let share = Self.progress(time, Beat.pill)
+            let share = Self.progress(time, Beat.button)
             let swell = Self.spring(share)
-            let height = Self.mix(dot.height, pill.height, swell)
+            let height = Self.mix(dot.height, button.height, swell)
             return Box(
-                center: Self.mix(dot.center, pill.center, Self.easeInOut(share)),
-                width: Self.mix(dot.width, pill.width, swell),
+                center: Self.mix(dot.center, button.center, Self.easeInOut(share)),
+                width: Self.mix(dot.width, button.width, swell),
                 height: height,
-                corner: height / 2
+                corner: Self.mix(dot.corner, button.corner, share)
             )
         }
 
         let circle = Box(center: stage.center, round: stage.circle)
         if time < Beat.grow.0 {
-            return .mix(pill, circle, Self.easeInOut(Self.progress(time, Beat.round)))
+            return .mix(button, circle, Self.easeInOut(Self.progress(time, Beat.round)))
         }
         // Wide enough to take in the window's corners.
         let cover = Box(center: stage.center, round: hypot(stage.size.width, stage.size.height) + 4)
@@ -278,7 +278,7 @@ struct LoginIntro: View {
         let dot: CGPoint
         let dotAnchor: UnitPoint
         let dotSide: CGFloat
-        let pill: CGSize
+        let button: CGSize
         let circle: CGFloat
 
         init(size: CGSize) {
@@ -300,14 +300,14 @@ struct LoginIntro: View {
             dot = CGPoint(x: origin.x + stop.x, y: origin.y + stop.y)
             dotAnchor = UnitPoint(x: stop.x / width, y: stop.y / height)
 
-            pill = CGSize(width: 210 * unit, height: 60 * unit)
+            button = CGSize(width: 210 * unit, height: 60 * unit)
             circle = 128 * unit
         }
     }
 
     // MARK: Colors
 
-    /// The wordmark's pink, for the dot, the pill and the shutter.
+    /// The wordmark's pink, for the dot, the button and the shutter.
     private static let pink = Brand.pink
     /// Text on the pink.
     private static let ink = Color(white: 0.07)

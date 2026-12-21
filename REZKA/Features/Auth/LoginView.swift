@@ -13,10 +13,12 @@ struct LoginView: View {
     @State private var mirrorError: String?
     @FocusState private var focus: Field?
     @State private var showsPassword = false
+    /// The mirror is one line under the form until it has to be changed.
+    @State private var isEditingMirror = false
     /// The fields the last attempt went wrong in, framed red until they are changed.
     @State private var invalid: Set<Field> = []
-    /// Once per launch, before the form: the wordmark folding into a pill and a shutter that opens
-    /// on the screen's photo and grows over the window. Not in «Эко» or «Минимум», nor with Reduce
+    /// Once per launch, before the form: the wordmark folding into the «Войти» button and a shutter that
+    /// opens on the screen's photo and grows over the window. Not in «Эко» or «Минимум», nor with Reduce
     /// Motion on: five seconds and more of things in flight.
     @State private var showsIntro = !LoginView.introShown && !DesignVersion.isStill
         && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -31,125 +33,11 @@ struct LoginView: View {
     }
 
     var body: some View {
-        // The wordmark and the line under it in the middle, the form on one left edge below, and
-        // nothing drawn round anything: the photo shows through.
-        VStack(alignment: .leading, spacing: 0) {
-            Image("Logo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 220)
-                .frame(maxWidth: .infinity)
-                .unfold(0, shown: !showsIntro)
-
-            Text("Войдите в свой аккаунт HDrezka, чтобы смотреть фильмы и сериалы на Mac.")
-                .font(.body)
-                .foregroundStyle(.white.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 18)
-                .unfold(1, shown: !showsIntro)
-
-            VStack(alignment: .leading, spacing: 22) {
-                LoginField(
-                    label: "Email",
-                    isFocused: focus == .email,
-                    isInvalid: invalid.contains(.email),
-                    order: 2, shown: !showsIntro
-                ) {
-                    focus = .email
-                } field: {
-                    TextField("Email", text: $email, prompt: Text(verbatim: "name@example.com"))
-                        .textContentType(.username)
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .email)
-                        .onSubmit { focus = .password }
-                }
-                LoginField(
-                    label: "Пароль",
-                    isFocused: focus == .password,
-                    isInvalid: invalid.contains(.password),
-                    accessory: AnyView(forgotPassword),
-                    order: 3, shown: !showsIntro
-                ) {
-                    focus = .password
-                } field: {
-                    HStack(spacing: 6) {
-                        Group {
-                            if showsPassword {
-                                TextField("Пароль", text: $password, prompt: Text(verbatim: ""))
-                            } else {
-                                SecureField("Пароль", text: $password, prompt: Text(verbatim: ""))
-                            }
-                        }
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .password)
-                        .onSubmit { Task { await signIn() } }
-                        PasswordReveal(isShown: showsPassword, toggle: togglePassword)
-                    }
-                }
-            }
-            .padding(.top, 40)
-
-            if let errorText {
-                FormError(text: errorText)
-                    .padding(.top, 12)
-            }
-
-            Group {
-                if DesignVersion.isClassicLayout {
-                    signInButton.buttonStyle(ClassicLoginButtonStyle())
-                } else {
-                    signInButton.buttonStyle(PrimaryLoginButtonStyle())
-                }
-            }
-            .keyboardShortcut(.defaultAction)
-            .disabled(isLoading || email.isEmpty || password.isEmpty)
-            .unfold(4, shown: !showsIntro)
-            .padding(.top, 28)
-
-            LoginField(
-                label: "Зеркало сайта",
-                isFocused: focus == .mirror,
-                isInvalid: invalid.contains(.mirror),
-                isSmall: true,
-                order: 5, shown: !showsIntro
-            ) {
-                focus = .mirror
-            } field: {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    // Only the site's name is typed: this stands before it, unless another scheme does.
-                    if !mirror.contains("://") {
-                        Text(verbatim: "https://")
-                            .foregroundStyle(.white.opacity(0.45))
-                            .accessibilityHidden(true)
-                    }
-                    TextField("Зеркало сайта", text: $mirror, prompt: Text(verbatim: "rezka.fi"))
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .mirror)
-                        .onSubmit { applyMirror() }
-                }
-            }
-            .padding(.top, 56)
-
-            if let mirrorError {
-                FormError(text: mirrorError)
-                    .padding(.top, 8)
-            }
-
-            Text(GeneralSettingsView.mirrorHint)
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.4))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-                .unfold(6, shown: !showsIntro)
+        GeometryReader { proxy in
+            form(in: proxy.size.height)
+                .frame(width: 340)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .animation(.easeOut(duration: 0.2), value: errorText)
-        .animation(.easeOut(duration: 0.2), value: mirrorError)
-        .frame(width: 300)
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Backdrop(name: Self.backdrops[backdrop]) }
         .overlay {
             if showsIntro {
@@ -182,7 +70,94 @@ struct LoginView: View {
                 // «Эко» and «Минимум» keep one photo: no timer waking the app to change it.
                 guard !DesignVersion.isStill else { return }
                 try? await Task.sleep(for: .seconds(12))
+                guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 1.6)) { backdrop = (backdrop + 1) % Self.backdrops.count }
+            }
+        }
+    }
+
+    // MARK: Form
+
+    private func form(in height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            // In the middle of the window, and at one height: an error under the fields moves only what
+            // is below it. In a low window the space gives way first.
+            Spacer(minLength: 0)
+                .frame(maxHeight: max(height / 2 - 196, 0))
+
+            Image("Logo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 220)
+                .unfold(0, shown: !showsIntro)
+
+            Text("Войдите в свой аккаунт HDrezka, чтобы смотреть фильмы и сериалы на Mac.")
+                .font(.body)
+                .foregroundStyle(.white.opacity(0.7))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 300)
+                .padding(.top, 16)
+                .unfold(1, shown: !showsIntro)
+
+            credentials
+                .padding(.top, 28)
+                .unfold(2, shown: !showsIntro)
+
+            if let errorText {
+                FormError(text: errorText)
+                    .padding(.top, 12)
+            }
+
+            signInButton
+                .padding(.top, 12)
+                .unfold(3, shown: !showsIntro)
+
+            forgotPassword
+                .padding(.top, 14)
+                .unfold(4, shown: !showsIntro)
+
+            mirrorLine
+                .padding(.top, 36)
+                .unfold(5, shown: !showsIntro)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 16)
+        .animation(.easeOut(duration: 0.2), value: errorText)
+        .animation(.easeOut(duration: 0.2), value: mirrorError)
+        .animation(.easeOut(duration: 0.2), value: isEditingMirror)
+    }
+
+    /// The email and the password in one box, as they are given together and turned down together.
+    private var credentials: some View {
+        VStack(spacing: 0) {
+            LoginField(label: "Email", isFocused: focus == .email, isInvalid: invalid.contains(.email), edges: .top) {
+                focus = .email
+            } field: {
+                TextField("Email", text: $email, prompt: Text(verbatim: "name@example.com").foregroundStyle(.white.opacity(0.28)))
+                    .textContentType(.username)
+                    .autocorrectionDisabled()
+                    .focused($focus, equals: .email)
+                    .onSubmit { focus = .password }
+            }
+            LoginField(label: "Пароль", isFocused: focus == .password, isInvalid: invalid.contains(.password), edges: .bottom) {
+                focus = .password
+            } field: {
+                HStack(spacing: 6) {
+                    Group {
+                        if showsPassword {
+                            TextField("Пароль", text: $password, prompt: Text(verbatim: ""))
+                        } else {
+                            SecureField("Пароль", text: $password, prompt: Text(verbatim: ""))
+                        }
+                    }
+                    .textContentType(.password)
+                    .autocorrectionDisabled()
+                    .focused($focus, equals: .password)
+                    .onSubmit { Task { await signIn() } }
+                    PasswordReveal(isShown: showsPassword, toggle: togglePassword)
+                }
             }
         }
     }
@@ -191,24 +166,18 @@ struct LoginView: View {
         Button {
             Task { await signIn() }
         } label: {
-            HStack(spacing: 10) {
-                if DesignVersion.isClassicLayout {
-                    if isLoading {
-                        // Dark on the white button.
-                        ProgressView().controlSize(.small).environment(\.colorScheme, .light)
-                    }
-                    Text(isLoading ? "Входим…" : "Войти")
-                } else {
-                    Text(isLoading ? "Входим…" : "Войти")
-                    // The arrow gives way to the spinner while signing in.
-                    if isLoading {
-                        SpinnerRing(size: 14, lineWidth: 2, track: Brand.rose.opacity(0.25), tint: Brand.rose)
-                    } else {
-                        Image(systemName: "arrow.right")
-                    }
+            HStack(spacing: 9) {
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .environment(\.colorScheme, .light)
                 }
+                Text(isLoading ? "Входим…" : "Войти")
             }
         }
+        .buttonStyle(LoginButtonStyle(isBusy: isLoading))
+        .keyboardShortcut(.defaultAction)
+        .disabled(isLoading || email.isEmpty || password.isEmpty)
     }
 
     /// HDrezka restores passwords by mail: a new message to its address.
@@ -219,6 +188,58 @@ struct LoginView: View {
         .help("Написать на pswd@hdrezka.org")
         .accessibilityHint("Написать на pswd@hdrezka.org")
     }
+
+    /// Which address of the site the app goes to: a line with «Изменить», or the field to change it in.
+    @ViewBuilder
+    private var mirrorLine: some View {
+        if isEditingMirror {
+            VStack(alignment: .leading, spacing: 0) {
+                LoginField(label: "Зеркало сайта", isFocused: focus == .mirror, isInvalid: invalid.contains(.mirror)) {
+                    focus = .mirror
+                } field: {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        // Only the site's name is typed: this stands before it, unless another scheme does.
+                        if !mirror.contains("://") {
+                            Text(verbatim: "https://")
+                                .foregroundStyle(.white.opacity(0.45))
+                                .accessibilityHidden(true)
+                        }
+                        TextField("Зеркало сайта", text: $mirror, prompt: Text(verbatim: "rezka.fi").foregroundStyle(.white.opacity(0.28)))
+                            .autocorrectionDisabled()
+                            .focused($focus, equals: .mirror)
+                            .onSubmit(finishMirror)
+                        Spacer(minLength: 12)
+                        QuietLink(title: "Готово", action: finishMirror)
+                    }
+                }
+                if let mirrorError {
+                    FormError(text: mirrorError)
+                        .padding(.top, 10)
+                }
+                Text(GeneralSettingsView.mirrorHint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+            }
+            .transition(.opacity)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Зеркало сайта")
+                    .foregroundStyle(.white.opacity(0.5))
+                Text(verbatim: mirror)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                QuietLink(title: "Изменить", action: editMirror)
+                    .padding(.leading, 6)
+            }
+            .font(.system(size: 12))
+            .transition(.opacity)
+        }
+    }
+
+    // MARK: Actions
 
     /// The email, or the password when the email is filled in already.
     private func focusFirstField() {
@@ -240,6 +261,18 @@ struct LoginView: View {
         guard errorText != nil || !invalid.isDisjoint(with: [.email, .password]) else { return }
         invalid.subtract([.email, .password])
         errorText = nil
+    }
+
+    private func editMirror() {
+        isEditingMirror = true
+        // The field is there only after this.
+        Task { focus = .mirror }
+    }
+
+    private func finishMirror() {
+        guard applyMirror() else { return }
+        isEditingMirror = false
+        focusFirstField()
     }
 
     /// Returns whether the address can be used; if not, says so under its field.
@@ -266,7 +299,7 @@ struct LoginView: View {
         clearSignInError()
         // The password goes to the address in the field or nowhere, not to the mirror from before.
         guard applyMirror() else {
-            focus = .mirror
+            editMirror()
             return
         }
         isLoading = true
@@ -276,11 +309,13 @@ struct LoginView: View {
             password = ""
         } catch {
             errorText = error.localizedDescription
-            // The site turned the email and password down, rather than not answering: back to the
-            // password to try again.
             if case RezkaError.site = error {
+                // The site turned the email and password down: back to the password to try again.
                 invalid.formUnion([.email, .password])
                 focus = .password
+            } else {
+                // It didn't answer at all, as a blocked mirror doesn't: the address is at hand to change.
+                isEditingMirror = true
             }
             AccessibilityNotification.Announcement(error.localizedDescription).post()
         }
@@ -316,28 +351,23 @@ private struct Backdrop: View {
     }
 }
 
-/// The «Версия 1» button: a low rectangle with its corners just rounded.
-private enum LoginControl {
-    static let height: CGFloat = 34
-    static let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+// MARK: Controls
+
+enum LoginControl {
+    /// The corner of the fields and of the button, the intro's too.
+    static let corner: CGFloat = 8
     /// Red that reads on the dark photos.
     static let error = Color(red: 1, green: 0.42, blue: 0.4)
 }
 
-/// One of the form's fields with nothing round it: its name above in small capitals, the text, and a
-/// hairline under it. The line brightens under the pointer and, while the field has the cursor,
-/// thickens and turns the app's rose with the name; it is red, the name too, while what is in the
-/// field was turned down. A click anywhere over the field puts the cursor in it.
+/// One of the form's fields: its name small at the top of the box, the text under it. The whole box
+/// takes the click; the one with the cursor gets a white edge, and one that was turned down a red one.
 private struct LoginField<Field: View>: View {
     let label: LocalizedStringKey
     let isFocused: Bool
     let isInvalid: Bool
-    /// At the end of the name's line, such as a link.
-    var accessory: AnyView?
-    /// For the mirror, below the form: smaller text.
-    var isSmall = false
-    let order: Int
-    let shown: Bool
+    /// Which of the box's edges are rounded: the first and the last of a column share the inner one.
+    var edges: Edge.Set = .vertical
     let focus: () -> Void
     @ViewBuilder let field: Field
 
@@ -345,56 +375,92 @@ private struct LoginField<Field: View>: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isSmall ? 2 : 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label)
-                    .font(.caption.weight(.semibold))
-                    .tracking(1.2)
-                    .textCase(.uppercase)
-                    .foregroundStyle(tint ?? .white.opacity(0.5))
-                    // The field carries the same name.
-                    .accessibilityHidden(true)
-                if let accessory {
-                    Spacer(minLength: 8)
-                    accessory
-                }
-            }
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(isInvalid ? LoginControl.error : .white.opacity(isFocused ? 0.75 : 0.5))
+                // The field carries the same name.
+                .accessibilityHidden(true)
             field
                 .textFieldStyle(.plain)
-                .font(.system(size: isSmall ? 13 : 17))
-                .frame(height: isSmall ? 26 : 32)
+                .font(.system(size: 14))
+                .frame(height: 18)
         }
-        .padding(.bottom, 4)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(tint ?? .white.opacity(rest))
-                .frame(height: isFocused || isInvalid ? 2 : 1)
+        .padding(.horizontal, 12)
+        .frame(height: 48)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            // Dark glass, so the text reads over whatever part of the photo is behind it. «Эко» and
+            // «Минимум» have no blur anywhere: just the dark.
+            ZStack {
+                if !DesignVersion.isStill { shape.fill(.ultraThinMaterial) }
+                shape.fill(.black.opacity(DesignVersion.isStill ? 0.6 : 0.3))
+                shape.fill(.white.opacity(isFocused ? 0.08 : isHovered ? 0.05 : 0))
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: focus)
+        }
+        .overlay {
+            shape
+                .strokeBorder(edge, lineWidth: isFocused || isInvalid ? 1.5 : 1)
                 .allowsHitTesting(false)
         }
-        .background {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture(perform: focus)
-        }
+        // Its edge over the neighbour's where the two boxes meet.
+        .zIndex(isFocused ? 2 : isInvalid ? 1 : 0)
+        .padding(.top, edges == .bottom ? -1 : 0)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.15), value: isFocused)
         .animation(.easeOut(duration: 0.15), value: isHovered)
         .animation(.easeOut(duration: 0.2), value: isInvalid)
-        .unfold(order, shown: shown)
     }
 
-    /// The name and the line, while the field has the cursor or was turned down.
-    private var tint: Color? {
+    private var shape: UnevenRoundedRectangle {
+        let top = edges.contains(.top) ? LoginControl.corner : 0, bottom = edges.contains(.bottom) ? LoginControl.corner : 0
+        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
+    }
+
+    private var edge: Color {
         if isInvalid { return LoginControl.error }
-        if isFocused { return Brand.rose }
-        return nil
+        if isFocused { return .white }
+        return .white.opacity(contrast == .increased ? 0.6 : 0.22)
+    }
+}
+
+/// «Войти»: a solid block in the wordmark's pink, the one bright thing on the screen; white in
+/// «Версия 1» and the designs laid out like it, as theirs has always been. It lights up under the
+/// pointer, and is a dim outline until there is something to send.
+private struct LoginButtonStyle: ButtonStyle {
+    /// Signing in: it can't be pressed, but it is not idle either.
+    let isBusy: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Appearance(configuration: configuration, isBusy: isBusy)
     }
 
-    /// The line at rest: about three times as bright as the photo round it, the least an edge needs to
-    /// be made out; brighter under the pointer and with Increase Contrast on.
-    private var rest: Double {
-        let high = contrast == .increased
-        return isHovered ? (high ? 0.75 : 0.55) : (high ? 0.55 : 0.34)
+    private struct Appearance: View {
+        let configuration: Configuration
+        let isBusy: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovered = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: LoginControl.corner, style: .continuous)
+            let isLit = isEnabled || isBusy
+            configuration.label
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(isLit ? Color(white: 0.07) : .white.opacity(0.5))
+                .frame(maxWidth: .infinity)
+                .frame(height: 40)
+                .background(isLit ? (isHovered && isEnabled || DesignVersion.isClassicLayout ? .white : Brand.pink) : .white.opacity(0.1), in: shape)
+                .overlay(shape.strokeBorder(.white.opacity(isLit ? 0 : 0.14)))
+                .contentShape(shape)
+                .scaleEffect(configuration.isPressed ? 0.985 : 1)
+                .opacity(configuration.isPressed ? 0.85 : 1)
+                .onHover { isHovered = $0 }
+                .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+                .animation(.easeOut(duration: 0.15), value: isHovered)
+                .animation(.easeOut(duration: 0.25), value: isLit)
+        }
     }
 }
 
@@ -409,11 +475,11 @@ private struct PasswordReveal: View {
         Button(action: toggle) {
             Image(systemName: isShown ? "eye.slash" : "eye")
                 .font(.system(size: 13, weight: .medium))
-                .frame(width: 24, height: 24)
+                .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.white.opacity(isHovered ? 0.9 : 0.55))
+        .foregroundStyle(.white.opacity(isHovered ? 0.95 : 0.55))
         .onHover { isHovered = $0 }
         .help(isShown ? "Скрыть пароль" : "Показать пароль")
         .accessibilityLabel(isShown ? "Скрыть пароль" : "Показать пароль")
@@ -430,9 +496,9 @@ private struct QuietLink: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.caption)
+                .font(.system(size: 12, weight: .medium))
                 .underline(isHovered)
-                .foregroundStyle(.white.opacity(isHovered ? 0.85 : 0.5))
+                .foregroundStyle(.white.opacity(isHovered ? 1 : 0.75))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -451,7 +517,7 @@ private struct FormError: View {
         } icon: {
             Image(systemName: "exclamationmark.circle.fill")
         }
-        .font(.callout)
+        .font(.system(size: 12))
         .foregroundStyle(LoginControl.error)
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -460,68 +526,11 @@ private struct FormError: View {
 }
 
 private extension View {
-
     /// Hidden while the intro plays, then rising into place a beat after the part above it, so the
     /// form opens top to bottom.
     func unfold(_ order: Int, shown: Bool) -> some View {
         opacity(shown ? 1 : 0)
-            .blur(radius: shown ? 0 : 8)
-            .offset(y: shown ? 0 : 16)
-            .animation(Motion.reveal.delay(0.2 + 0.09 * Double(order)), value: shown)
-    }
-}
-
-/// The form's button with nothing round it: «Войти» and an arrow in the app's rose, brightening under
-/// the pointer; grey while it can't be pressed.
-private struct PrimaryLoginButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Appearance(configuration: configuration)
-    }
-
-    private struct Appearance: View {
-        let configuration: Configuration
-        @Environment(\.isEnabled) private var isEnabled
-        @State private var isHovered = false
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(isEnabled ? Brand.rose : .white.opacity(0.3))
-                .brightness(isHovered && isEnabled ? 0.12 : 0)
-                .frame(height: 32)
-                .contentShape(Rectangle())
-                .onHover { isHovered = $0 }
-                .opacity(configuration.isPressed ? 0.6 : 1)
-                .animation(.easeOut(duration: 0.15), value: isHovered)
-                .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
-                .animation(.easeOut(duration: 0.25), value: isEnabled)
-        }
-    }
-}
-
-// MARK: - Версия 1
-
-/// The form's button: white, giving off a soft white glow, which it loses while it can't be pressed.
-private struct ClassicLoginButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.black.opacity(isEnabled ? 1 : 0.55))
-            .frame(maxWidth: .infinity)
-            // The fields' height, so the form reads as one column.
-            .frame(height: LoginControl.height)
-            .background {
-                LoginControl.shape
-                    .fill(.white.opacity(isEnabled ? 1 : 0.4))
-                    .shadow(color: .white.opacity(isEnabled ? 0.45 : 0), radius: 14)
-                    .shadow(color: .white.opacity(isEnabled ? 0.2 : 0), radius: 40)
-            }
-            .contentShape(LoginControl.shape)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .brightness(configuration.isPressed ? -0.06 : 0)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.25), value: isEnabled)
+            .offset(y: shown ? 0 : 14)
+            .animation(.smooth(duration: 0.55).delay(0.1 + 0.06 * Double(order)), value: shown)
     }
 }
