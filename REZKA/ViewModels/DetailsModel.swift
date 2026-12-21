@@ -149,6 +149,8 @@ final class DetailsModel {
 
     private func apply(_ seasons: [Season], postId: String) {
         self.seasons = seasons
+        // Another dub with the season on screen keeps it: the dub menu groups them by that season.
+        if let selectedSeasonId, seasons.contains(where: { $0.id == selectedSeasonId }) { return }
         let lastSeason = WatchProgressStore.shared.last(postId: postId)?.seasonId
         selectedSeasonId = seasons.first { $0.id == lastSeason }?.id ?? seasons.first?.id
     }
