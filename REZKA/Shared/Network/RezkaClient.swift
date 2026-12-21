@@ -486,10 +486,11 @@ final class RezkaClient {
         let answer = String(decoding: try await perform(request, retryingTimeout: false), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if answer.contains("loginForm") { throw RezkaError.loginRequired }
-        // DLE answers a refusal with "error" or an alert() with the reason.
-        if answer.isEmpty || answer.lowercased() == "error" || answer.contains("alert(") {
-            let reason = answer.firstMatch(of: /alert\(['"](.+?)['"]\)/).map { String($0.1) }
-            throw RezkaError.site(reason ?? String(localized: "Сайт не сохранил изменения."))
+        // DLE answers a refusal with "error" or an alert() with the reason. Only as the whole answer: the
+        // comment's own text comes back too, and may have the word in it.
+        let refusal = answer.firstMatch(of: /^(?:<script[^>]*>)?\s*alert\((?:['"](.+?)['"])?/)
+        if answer.isEmpty || answer.lowercased() == "error" || refusal != nil {
+            throw RezkaError.site(refusal?.1.map(String.init) ?? String(localized: "Сайт не сохранил изменения."))
         }
     }
 
