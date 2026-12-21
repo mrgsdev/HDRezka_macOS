@@ -32,8 +32,8 @@ final class Router {
         searchRequests += 1
     }
 
+    /// The library window shows Home with the title on top of it.
     func open(_ item: MediaItem) {
-        selection = .home
         pendingTitle = item
     }
 }

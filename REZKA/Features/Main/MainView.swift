@@ -93,10 +93,21 @@ struct MainView: View {
         }
     }
 
-    /// Shows a title asked for from outside (the widget) on top of Home.
+    /// Shows a title asked for from outside (the widget) on top of Home. From another section, Home
+    /// comes forward first and the title goes on after: the split view returns the stack of a section
+    /// just picked to its root, and a title pushed in the same moment went with that.
     private func openPendingTitle() {
         guard let item = router.pendingTitle else { return }
         router.pendingTitle = nil
+        guard router.selection == .home else {
+            router.selection = .home
+            DispatchQueue.main.async { push(item) }
+            return
+        }
+        push(item)
+    }
+
+    private func push(_ item: MediaItem) {
         var path = paths[.home] ?? NavigationPath()
         path.append(item)
         paths[.home] = path
