@@ -12,6 +12,10 @@ final class PagedLoader {
     /// Identifies what is loaded (filter, query, folder) so views can skip reloading on re-appear.
     private(set) var key: String?
 
+    /// Nothing has come yet and nothing failed: the first page's load was cut short, as its page was left
+    /// or the query changed. Only the key says it is loaded, so views have to ask for it again.
+    var needsFirstPage: Bool { items.isEmpty && hasMore && error == nil }
+
     private var page = 0
     private var generation = 0
     private var fetch: ((Int) async throws -> Page<MediaItem>)?

@@ -36,7 +36,7 @@ final class BookmarksModel {
             loader.clear()
             return
         }
-        guard force || loader.key != folder else { return }
+        guard force || loader.key != folder || loader.needsFirstPage else { return }
         loader.reset(key: folder) { page in
             try await RezkaClient.shared.bookmarks(folder: folder, page: page)
         }

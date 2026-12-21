@@ -30,7 +30,7 @@ struct SearchView: View {
                 loader.clear()
                 return
             }
-            guard text != loader.key else { return }
+            guard text != loader.key || loader.needsFirstPage else { return }
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             loader.reset(key: text) { page in
