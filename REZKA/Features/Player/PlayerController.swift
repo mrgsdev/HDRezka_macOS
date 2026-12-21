@@ -114,6 +114,9 @@ final class PlayerController {
     /// Where the episode being looked up is to start; nil resumes from its saved place.
     @ObservationIgnored private var loadingStart: Double?
     @ObservationIgnored private var usingFallback = false
+    /// The viewer wants it playing, as opposed to paused: a second server taking over goes by this, as
+    /// the video that failed plays nothing either way.
+    @ObservationIgnored private var wantsToPlay = true
     @ObservationIgnored private var lastLocalSave = Date.distantPast
     @ObservationIgnored private var lastRemoteSave = Date()
     @ObservationIgnored private var isStarted = false
@@ -303,6 +306,7 @@ final class PlayerController {
     private func play(_ quality: StreamQuality, at position: Double, fallback: Bool = false, autoplay: Bool = true) {
         self.quality = quality
         usingFallback = fallback
+        wantsToPlay = autoplay
         pendingSeek = position > 1 ? position : nil
         self.position = position
         loadedRanges = []
@@ -367,7 +371,7 @@ final class PlayerController {
         case .failed:
             endRecovery()
             if !usingFallback, let quality, quality.fallbackURL != nil {
-                play(quality, at: pendingSeek ?? currentPosition, fallback: true)
+                play(quality, at: pendingSeek ?? currentPosition, fallback: true, autoplay: wantsToPlay)
             } else {
                 isLoading = false
                 errorMessage = (item.error ?? RezkaError.noStreams).localizedDescription
@@ -420,8 +424,10 @@ final class PlayerController {
         guard player.currentItem != nil, stream != nil, !isTornDown else { return }
         if player.timeControlStatus == .paused {
             // `play()` resumes at `defaultRate`, the chosen speed.
+            wantsToPlay = true
             player.play()
         } else {
+            wantsToPlay = false
             player.pause()
         }
     }
