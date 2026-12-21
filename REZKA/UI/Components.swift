@@ -356,6 +356,8 @@ struct MediaRow<Title: View>: View {
     private var items: [MediaItem] { allItems.filter(ParentalControl.shared.allows) }
     let actions: (MediaItem) -> [CardAction]
     let title: Title
+    /// The title stays with no posters to show: it is where they are picked, as in the newest shelf.
+    private let keepsTitle: Bool
 
     /// The first poster in view; follows trackpad scrolling too.
     @State private var position: MediaItem.ID?
@@ -371,8 +373,9 @@ struct MediaRow<Title: View>: View {
     private static var margin: CGFloat { Metrics.margin }
     private static var arrowSize: CGFloat { 40 }
 
-    init(items: [MediaItem], actions: @escaping (MediaItem) -> [CardAction] = { _ in [] }, @ViewBuilder title: () -> Title) {
+    init(items: [MediaItem], keepsTitle: Bool = false, actions: @escaping (MediaItem) -> [CardAction] = { _ in [] }, @ViewBuilder title: () -> Title) {
         self.allItems = items
+        self.keepsTitle = keepsTitle
         self.actions = actions
         self.title = title()
     }
@@ -380,7 +383,15 @@ struct MediaRow<Title: View>: View {
     /// Kid mode may hide every card: then the shelf, title and all, is left out.
     @ViewBuilder
     var body: some View {
-        if DesignVersion.isText {
+        if keepsTitle, items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                title
+                    .font(DesignVersion.isText ? .title3.weight(.semibold) : DesignVersion.isClassicLayout ? .title2.bold() : .sectionTitle)
+                Text("Здесь пока ничего нет")
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, DesignVersion.isClassicLayout ? 28 : Self.margin)
+        } else if DesignVersion.isText {
             if !items.isEmpty {
                 TextShelf(items: items, actions: actions, title: title)
             }

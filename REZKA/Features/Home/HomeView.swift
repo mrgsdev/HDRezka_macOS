@@ -14,7 +14,7 @@ struct HomeView: View {
                             }]
                         }
                     } else if shelf.isNewest {
-                        MediaRow(items: shelf.items) {
+                        MediaRow(items: shelf.items, keepsTitle: true) {
                             NewestTitle(model: model)
                         }
                     } else {
