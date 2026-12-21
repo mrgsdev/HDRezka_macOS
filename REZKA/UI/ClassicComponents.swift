@@ -241,8 +241,11 @@ struct ClassicMediaGrid: View {
             guard ParentalControl.shared.isOn, !items.isEmpty, visible.count < 12, extraPages < Self.maxExtraPages else { return }
             extraPages += 1
             await onReachEnd()
-            // The list ended: nothing more to wait for.
-            if !items.isEmpty, visible.isEmpty { extraPages = Self.maxExtraPages }
+            // New titles start this over, and this task with it. Still here a moment later with nothing
+            // to show, the list has ended. With cards in view the last one may be loading the page.
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled, visible.isEmpty else { return }
+            extraPages = Self.maxExtraPages
         }
     }
 }
