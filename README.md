@@ -69,7 +69,9 @@
 популярное и «Сейчас смотрят». На постерах метки «Фильм», «Сериал», «Мультфильм», «Аниме» и «Передача».
 Полки листаются стрелками и Shift с колёсиком, ⌘R обновляет.
 
-<img src="docs/screenshots/home.jpg" alt="Главная" width="100%">
+<p align="center">
+  <img src="docs/screenshots/home.webp" alt="Главная" width="90%">
+</p>
 
 ### 🎬 Каталог, жанры и «Лучшие»
 
@@ -77,14 +79,18 @@
 сортировка: «Последние», «Популярные», «Сейчас смотрят», «В ожидании» и «Лучшие» за любой год.
 На постерах сериалов видно, какая серия вышла последней или что сериал завершён.
 
-<img src="docs/screenshots/catalog.jpg" alt="Фильмы" width="100%">
+<p align="center">
+  <img src="docs/screenshots/catalog.webp" alt="Фильмы" width="90%">
+</p>
 
 <details>
 <summary>Сериалы, мультфильмы и аниме</summary>
 
-<img src="docs/screenshots/catalog-series.jpg" alt="Сериалы" width="100%">
-<img src="docs/screenshots/catalog-cartoons.jpg" alt="Мультфильмы" width="100%">
-<img src="docs/screenshots/catalog-anime.jpg" alt="Аниме" width="100%">
+<p align="center">
+  <img src="docs/screenshots/catalog-series.webp" alt="Сериалы" width="49%">
+  <img src="docs/screenshots/catalog-cartoons.webp" alt="Мультфильмы" width="49%">
+  <img src="docs/screenshots/catalog-anime.webp" alt="Аниме" width="49%">
+</p>
 
 </details>
 
@@ -92,20 +98,26 @@
 
 Раздел сайта с телешоу, концертами и юмором, с той же сортировкой, что и в каталоге.
 
-<img src="docs/screenshots/shows.jpg" alt="Передачи и шоу" width="100%">
+<p align="center">
+  <img src="docs/screenshots/shows.webp" alt="Передачи и шоу" width="90%">
+</p>
 
 ### 🗂 Подборки и анонсы
 
 Все подборки сайта («Фильмы 2027 года», «Экранизации произведений Агаты Кристи»…) с числом тайтлов в каждой
 и анонсы.
 
-<img src="docs/screenshots/collections.jpg" alt="Подборки" width="100%">
+<p align="center">
+  <img src="docs/screenshots/collections.webp" alt="Подборки" width="90%">
+</p>
 
 ### 🔍 Поиск
 
 Поиск по фильмам, сериалам, мультфильмам и аниме прямо в панели окна (⌘F). Под постером год, страна и жанр.
 
-<img src="docs/screenshots/search.jpg" alt="Поиск" width="100%">
+<p align="center">
+  <img src="docs/screenshots/search.webp" alt="Поиск" width="90%">
+</p>
 
 ### 🎞 Карточка фильма
 
@@ -113,7 +125,9 @@
 трейлер на YouTube, закладки, режиссёры и актёры, списки «Лучших», в которые входит тайтл, с местом в них.
 Если видео недоступно в вашем регионе, карточка так и скажет.
 
-<img src="docs/screenshots/details.jpg" alt="Карточка фильма" width="100%">
+<p align="center">
+  <img src="docs/screenshots/details.webp" alt="Карточка фильма" width="90%">
+</p>
 
 ### 📺 Сериалы: сезоны, серии и график выхода
 
@@ -121,8 +135,10 @@
 какую озвучку выбирают зрители. Серии с полосками просмотра и график выхода с отметками «Просмотрено»,
 которые синхронизируются с сайтом.
 
-<img src="docs/screenshots/details-series.jpg" alt="Карточка сериала" width="100%">
-<img src="docs/screenshots/episodes.jpg" alt="Серии и график выхода" width="100%">
+<p align="center">
+  <img src="docs/screenshots/details-series.webp" alt="Карточка сериала" width="49%">
+  <img src="docs/screenshots/episodes.webp" alt="Серии и график выхода" width="49%">
+</p>
 
 ### 💬 Отзывы
 
@@ -133,26 +149,34 @@
 ещё «Изменить» и «Удалить». Перед первым отзывом приложение показывает правила сайта, писать можно после
 «Принимаю данные правила». Сайт показывает новые отзывы после проверки модераторами.
 
-<img src="docs/screenshots/comments.jpg" alt="Отзывы" width="100%">
+<p align="center">
+  <img src="docs/screenshots/comments.webp" alt="Отзывы" width="90%">
+</p>
 
 ### 🎭 Актёры и режиссёры
 
 Страница человека: карьера, дата и место рождения, рост и все его фильмы и сериалы на сайте.
 
-<img src="docs/screenshots/person.jpg" alt="Страница актёра" width="100%">
+<p align="center">
+  <img src="docs/screenshots/person.webp" alt="Страница актёра" width="90%">
+</p>
 
 ### 🔖 Закладки
 
 Папки закладок с сайта с числом тайтлов: создание, переименование, удаление, перенос тайтлов между папками.
 
-<img src="docs/screenshots/bookmarks.jpg" alt="Закладки" width="100%">
+<p align="center">
+  <img src="docs/screenshots/bookmarks.webp" alt="Закладки" width="90%">
+</p>
 
 ### 🔐 Вход и зеркала
 
 Вход в аккаунт HDrezka, сессия хранится в связке ключей macOS. Зеркало можно сменить ещё до входа,
 а «Найти рабочее зеркало» в настройках проверит известные адреса.
 
-<img src="docs/screenshots/login.jpg" alt="Экран входа" width="100%">
+<p align="center">
+  <img src="docs/screenshots/login.webp" alt="Экран входа" width="90%">
+</p>
 
 ---
 
@@ -179,11 +203,11 @@
 
 | Кинозал | Классика |
 | --- | --- |
-| <img src="docs/screenshots/design-cinema.jpg" alt="Кинозал"> | <img src="docs/screenshots/design-classic.jpg" alt="Классика"> |
+| <img src="docs/screenshots/design-cinema.webp" alt="Кинозал"> | <img src="docs/screenshots/design-classic.webp" alt="Классика"> |
 | **Эко** | **Минимум** |
-| <img src="docs/screenshots/design-eco.jpg" alt="Эко"> | <img src="docs/screenshots/design-minimal.jpg" alt="Минимум"> |
+| <img src="docs/screenshots/design-eco.webp" alt="Эко"> | <img src="docs/screenshots/design-minimal.webp" alt="Минимум"> |
 
-<p align="center"><img src="docs/screenshots/settings.jpg" alt="Выбор дизайна в настройках" width="60%"></p>
+<p align="center"><img src="docs/screenshots/settings.webp" alt="Выбор дизайна в настройках" width="60%"></p>
 
 ### 📅 Виджет «Скоро выйдет»
 
@@ -194,12 +218,16 @@
 а «Сегодня» и «Завтра» сменяет сам каждую полночь. Добавить: правый клик по рабочему столу →
 «Изменить виджеты» → REZKA.
 
-<img src="docs/screenshots/widget.jpg" alt="Виджет «Скоро выйдет» в трёх размерах" width="100%">
+<p align="center">
+  <img src="docs/screenshots/widget.webp" alt="Виджет «Скоро выйдет» в трёх размерах" width="90%">
+</p>
 
 На странице фильма или сериала, которого сайт ещё ждёт, есть кнопка «Напомнить о выходе». Такой тайтл
 появится в виджете с датой выхода или пометкой «Ждём», а когда его можно будет смотреть, с пометкой «Вышел».
 
-<img src="docs/screenshots/remind.jpg" alt="Напомнить о выходе" width="100%">
+<p align="center">
+  <img src="docs/screenshots/remind.webp" alt="Напомнить о выходе" width="90%">
+</p>
 
 ### 🎲 Что посмотреть?
 
@@ -207,15 +235,19 @@
 тайтле, а с «Без анимации» выбор появляется сразу. Скретч-карта: сотрите фольгу, под ней фильм на вечер.
 Фильтры: раздел, несколько жанров, страны, годы и рейтинг IMDb. ⌘8.
 
-<img src="docs/screenshots/roulette.jpg" alt="Барабан" width="100%">
-<img src="docs/screenshots/roulette-scratch.jpg" alt="Скретч-карта" width="100%">
+<p align="center">
+  <img src="docs/screenshots/roulette.webp" alt="Барабан" width="49%">
+  <img src="docs/screenshots/roulette-scratch.webp" alt="Скретч-карта" width="49%">
+</p>
 
 ### 💡 Карточка на постере
 
 Наведите на метку «Фильм», «Сериал» или другую на постере, и рядом появится карточка с сайта: рейтинг,
 описание, жанры, режиссёр, актёры, IMDb и Кинопоиск. Открывать тайтл, чтобы понять, о чём он, не нужно.
 
-<img src="docs/screenshots/poster-card.jpg" alt="Карточка на постере" width="100%">
+<p align="center">
+  <img src="docs/screenshots/poster-card.webp" alt="Карточка на постере" width="90%">
+</p>
 
 ### 📊 Итоги
 
@@ -224,22 +256,28 @@
 «Экспорт и импорт» сохраняет Итоги вместе с медалями в файл и переносит их на другой Mac.
 Считается то, что играло в REZKA на этом Mac с ноября 2026 года, данные хранятся только локально. ⌘9.
 
-<img src="docs/screenshots/stats.jpg" alt="Итоги за месяц" width="100%">
-<img src="docs/screenshots/stats-all-time.jpg" alt="Итоги за всё время" width="100%">
+<p align="center">
+  <img src="docs/screenshots/stats.webp" alt="Итоги за месяц" width="49%">
+  <img src="docs/screenshots/stats-all-time.webp" alt="Итоги за всё время" width="49%">
+</p>
 
 ### 🏅 Достижения
 
 62 достижения с медалями в стиле Apple Watch в десяти группах: от «Первых шагов» и «Часов у экрана»
 до «Стран и эпох» и «Целей и франшиз». О новой медали сразу сообщает окно с ней.
 
-<img src="docs/screenshots/achievements.jpg" alt="Достижения" width="100%">
+<p align="center">
+  <img src="docs/screenshots/achievements.webp" alt="Достижения" width="90%">
+</p>
 
 ### 🌍 Кинопаспорт
 
 Страны, где вы побывали, глядя в экран: штамп ставится с первого тайтла страны, золотая виза с пятого,
 вид на жительство с двадцатого. Ниже по континентам страны, которые ещё впереди.
 
-<img src="docs/screenshots/passport.jpg" alt="Кинопаспорт" width="100%">
+<p align="center">
+  <img src="docs/screenshots/passport.webp" alt="Кинопаспорт" width="90%">
+</p>
 
 ### 🧒 Детский режим
 
@@ -247,11 +285,13 @@
 отзывы тоже скрыты. Изменить или выключить режим можно только с PIN-кодом, а если PIN забыт, поможет код
 восстановления, который показывается один раз. Включается в настройках.
 
-<img src="docs/screenshots/kids.jpg" alt="Детский режим" width="100%">
+<p align="center">
+  <img src="docs/screenshots/kids.webp" alt="Детский режим" width="90%">
+</p>
 
 <p align="center">
-  <img src="docs/screenshots/kids-age.jpg" alt="Выбор возраста" width="49%">
-  <img src="docs/screenshots/kids-settings.jpg" alt="Настройки детского режима" width="49%">
+  <img src="docs/screenshots/kids-age.webp" alt="Выбор возраста" width="49%">
+  <img src="docs/screenshots/kids-settings.webp" alt="Настройки детского режима" width="49%">
 </p>
 
 ### 👋 Знакомство с приложением
@@ -259,7 +299,9 @@
 Девять страниц о том, что умеет REZKA, в конце пара слов от разработчика и отказ от ответственности.
 Открывается при первом запуске, а потом из меню «Справка → Знакомство с REZKA».
 
-<img src="docs/screenshots/tour.jpg" alt="Знакомство с приложением" width="100%">
+<p align="center">
+  <img src="docs/screenshots/tour.webp" alt="Знакомство с приложением" width="90%">
+</p>
 
 ### ✨ Заставка
 
@@ -268,7 +310,9 @@
 Круг с кадром растёт на всё окно и становится фоном экрана входа, где по очереди раскрываются
 поля логина и пароля. В «Эко», «Минимуме» и с включённым «Уменьшением движения» заставки нет.
 
-<img src="docs/screenshots/intro.jpg" alt="Заставка" width="100%">
+<p align="center">
+  <img src="docs/screenshots/intro.webp" alt="Заставка" width="90%">
+</p>
 
 ### ▶️ Плеер
 
@@ -300,14 +344,18 @@ REZKA Player — свой плеер в стиле выбранного диза
 «Восстанавливать застывшее видео», плеер сам загрузит это место заново в том же окне, со скоростью,
 озвучкой и субтитрами.
 
-<img src="docs/screenshots/player.jpg" alt="Плеер и время до конца фильма" width="100%">
-<img src="docs/screenshots/player-seek.jpg" alt="Перемотка стрелками" width="100%">
+<p align="center">
+  <img src="docs/screenshots/player.webp" alt="REZKA Player: качество и скорость" width="90%">
+  <img src="docs/screenshots/player-audio.webp" alt="Озвучка и субтитры" width="49%">
+  <img src="docs/screenshots/player-seek.webp" alt="Перемотка стрелками" width="49%">
+  <img src="docs/screenshots/settings-player.webp" alt="Выбор плеера в настройках" width="60%">
+</p>
 
 ### ⌨️ Горячие клавиши
 
 Все разделы, поиск, плеер и окна с клавиатуры. Полный список в меню «Справка» (⌘/).
 
-<p align="center"><img src="docs/screenshots/shortcuts.jpg" alt="Горячие клавиши" width="80%"></p>
+<p align="center"><img src="docs/screenshots/shortcuts.webp" alt="Горячие клавиши" width="80%"></p>
 
 <details>
 <summary>Список текстом</summary>
@@ -342,7 +390,7 @@ REZKA сама находит новый релиз на GitHub, показыв�
 Ненужную версию можно пропустить. «Другие версии…» в настройках показывает все релизы с описанием:
 к прошлой версии можно вернуться, а любую другую поставить.
 
-<p align="center"><img src="docs/screenshots/versions.jpg" alt="Другие версии" width="60%"></p>
+<p align="center"><img src="docs/screenshots/versions.webp" alt="Другие версии" width="60%"></p>
 
 ### ⚙️ Настройки, тема и язык
 
