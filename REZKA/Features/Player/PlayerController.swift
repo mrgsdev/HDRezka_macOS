@@ -111,6 +111,8 @@ final class PlayerController {
     /// When Now Playing last heard the position, to correct its own count now and then.
     @ObservationIgnored private var lastNowPlayingUpdate = Date.distantPast
     @ObservationIgnored private var pendingSeek: Double?
+    /// Where the episode being looked up is to start; nil resumes from its saved place.
+    @ObservationIgnored private var loadingStart: Double?
     @ObservationIgnored private var usingFallback = false
     @ObservationIgnored private var lastLocalSave = Date.distantPast
     @ObservationIgnored private var lastRemoteSave = Date()
@@ -254,6 +256,7 @@ final class PlayerController {
 
     private func load(startAt: Double?) {
         loadTask?.cancel()
+        loadingStart = startAt
         finishNoted = false
         isLoading = true
         // The last episode's qualities and subtitles are not this one's: the panels wait for the new
@@ -835,8 +838,15 @@ final class PlayerController {
                 guard let quality = stream.qualities.first(where: { $0.label == self.quality?.label })
                     ?? QualityPreference.pick(from: stream.qualities, allowPremium: AuthSession.shared.isPremium)
                 else { throw RezkaError.noStreams }
+                // While the episode is still being looked up, at the start or after «Следующая серия»,
+                // nothing plays yet: the new dub starts where that one was going to, and plays.
+                let isStarting = self.stream == nil
                 // From where it is headed when it is still on its way to the place it resumes at.
-                let position = self.pendingSeek ?? self.seekTarget ?? self.currentPosition
+                let position = isStarting
+                    ? self.loadingStart ?? self.savedPosition()
+                    : self.pendingSeek ?? self.seekTarget ?? self.currentPosition
+                // Paused stays paused.
+                let autoplay = self.isPlaying || isStarting
                 // The old dub's place is saved under it before the new one takes over.
                 self.recordProgress(force: true)
                 // An episode still loading in the old dub would replace the new one when it came.
@@ -846,7 +856,7 @@ final class PlayerController {
                 self.stream = stream
                 self.pendingTranslator = nil
                 self.resetRecovery()
-                self.play(quality, at: position, autoplay: self.isPlaying)
+                self.play(quality, at: position, autoplay: autoplay)
                 self.restoreSubtitle()
                 self.updateNowPlaying()
             } catch is CancellationError {
