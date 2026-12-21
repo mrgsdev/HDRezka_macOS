@@ -2,7 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(AuthSession.self) private var auth
-    @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var email = ""
     @State private var password = ""
@@ -13,6 +13,8 @@ struct LoginView: View {
     @State private var mirrorError: String?
     @FocusState private var focus: Field?
     @State private var showsPassword = false
+    /// Where to write about a forgotten password, over the form.
+    @State private var showsPasswordHelp = false
     /// The mirror is one line under the form until it has to be changed.
     @State private var isEditingMirror = false
     /// The fields the last attempt went wrong in, framed red until they are changed.
@@ -38,6 +40,23 @@ struct LoginView: View {
                 .frame(width: 340)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        // Gone while the window is over it, so no half of a line shows from under its edge, and out of
+        // reach of the mouse, Tab and VoiceOver.
+        .opacity(showsPasswordHelp ? 0 : 1)
+        .disabled(showsPasswordHelp)
+        .accessibilityHidden(showsPasswordHelp)
+        .overlay {
+            if showsPasswordHelp {
+                Color.black.opacity(0.35)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: closePasswordHelp)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                PasswordHelp(close: closePasswordHelp)
+                    .transition(reduceMotion || DesignVersion.isStill ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: showsPasswordHelp)
         .background { Backdrop(name: Self.backdrops[backdrop]) }
         .overlay {
             if showsIntro {
@@ -180,13 +199,9 @@ struct LoginView: View {
         .disabled(isLoading || email.isEmpty || password.isEmpty)
     }
 
-    /// HDrezka restores passwords by mail: a new message to its address.
+    /// HDrezka restores passwords by mail: the address to write to.
     private var forgotPassword: some View {
-        QuietLink(title: "Забыли пароль?") {
-            openURL(URL(string: "mailto:pswd@hdrezka.org")!)
-        }
-        .help("Написать на pswd@hdrezka.org")
-        .accessibilityHint("Написать на pswd@hdrezka.org")
+        QuietLink(title: "Забыли пароль?") { showsPasswordHelp = true }
     }
 
     /// Which address of the site the app goes to: a line with «Изменить», or the field to change it in.
@@ -244,6 +259,12 @@ struct LoginView: View {
     /// The email, or the password when the email is filled in already.
     private func focusFirstField() {
         Task { focus = email.isEmpty ? .email : .password }
+    }
+
+    private func closePasswordHelp() {
+        showsPasswordHelp = false
+        // The fields give the cursor up while they are out of reach.
+        focusFirstField()
     }
 
     /// Shows or hides the password, keeping the cursor in it if it was there.
@@ -461,6 +482,98 @@ private struct LoginButtonStyle: ButtonStyle {
                 .animation(.easeOut(duration: 0.15), value: isHovered)
                 .animation(.easeOut(duration: 0.25), value: isLit)
         }
+    }
+}
+
+/// A small window over the form: the address HDrezka restores passwords from, and a button to copy it.
+/// Return copies, Esc or a click beside it closes.
+private struct PasswordHelp: View {
+    let close: () -> Void
+
+    @State private var isCopied = false
+    private static let address = "pswd@hdrezka.org"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Забыли пароль?")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                CloseButton(action: close)
+            }
+            Text("Напишите на эту почту, чтобы восстановить пароль.")
+                .font(.system(size: 13))
+                .foregroundStyle(.white.opacity(0.7))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 6)
+            Text(verbatim: Self.address)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.white)
+                .textSelection(.enabled)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                .background(.white.opacity(0.06), in: box)
+                .overlay(box.strokeBorder(.white.opacity(0.16)))
+                .padding(.top, 18)
+            Button(action: copy) {
+                HStack(spacing: 7) {
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 12, weight: .semibold))
+                        .contentTransition(.symbolEffect(.replace))
+                    Text(isCopied ? "Скопировано" : "Скопировать")
+                }
+            }
+            .buttonStyle(LoginButtonStyle(isBusy: false))
+            .keyboardShortcut(.defaultAction)
+            .padding(.top, 10)
+        }
+        .padding(20)
+        .frame(width: 340)
+        .background(Color(white: 0.1), in: card)
+        .overlay(card.strokeBorder(.white.opacity(0.14)))
+        .shadow(color: .black.opacity(0.5), radius: 30, y: 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        // «Скопировано» for a moment, and the button is ready again.
+        .task(id: isCopied) {
+            guard isCopied else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { isCopied = false }
+        }
+    }
+
+    private var box: RoundedRectangle { RoundedRectangle(cornerRadius: LoginControl.corner, style: .continuous) }
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(Self.address, forType: .string)
+        isCopied = true
+        AccessibilityNotification.Announcement(String(localized: "Скопировано")).post()
+    }
+}
+
+private struct CloseButton: View {
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .bold))
+                .frame(width: 22, height: 22)
+                .background(.white.opacity(isHovered ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white.opacity(isHovered ? 0.95 : 0.55))
+        .onHover { isHovered = $0 }
+        .keyboardShortcut(.cancelAction)
+        .help("Закрыть")
+        .accessibilityLabel("Закрыть")
     }
 }
 

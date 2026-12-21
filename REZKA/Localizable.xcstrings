@@ -5569,6 +5569,16 @@
         }
       }
     },
+    "Скопировано": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
     "Скорость": {
       "localizations": {
         "en": {
@@ -8388,12 +8398,12 @@
         }
       }
     },
-    "Написать на pswd@hdrezka.org": {
+    "Напишите на эту почту, чтобы восстановить пароль.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Write to pswd@hdrezka.org"
+            "value": "Write to this address to reset your password."
           }
         }
       }
