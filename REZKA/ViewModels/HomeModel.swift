@@ -188,6 +188,8 @@ final class HomeModel {
     }
 
     private func setContinue(_ items: [MediaItem]) {
+        // Kept with the rest of the load: picking a section of the newest shelf arranges them all again.
+        loaded[Self.continueTitle] = items
         shelves.removeAll(where: \.isContinue)
         if !items.isEmpty {
             shelves.insert(Shelf(title: Self.continueTitle, items: items), at: 0)
