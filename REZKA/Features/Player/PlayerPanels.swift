@@ -11,6 +11,8 @@ struct PanelOption: Identifiable {
     var isEnabled = true
     /// The choice is on its way, such as a dub whose episodes are being looked up.
     var isBusy = false
+    /// In the checkmark's place, for a row that does something rather than being chosen.
+    var symbol: String?
     var help: String?
     let action: () -> Void
 }
@@ -22,21 +24,25 @@ struct PanelColumn: Identifiable {
     let options: [PanelOption]
     /// Shown in place of the choices when there are none, such as «Нет субтитров».
     var emptyText: LocalizedStringKey?
+    var minWidth: CGFloat = 190
 }
 
 extension PlayerPanel {
     var title: LocalizedStringKey {
         switch self {
         case .audio: "Озвучка и субтитры"
+        case .subtitles: "Вид субтитров"
         case .settings: "Качество и скорость"
         }
     }
 
     @MainActor
-    func columns(for controller: PlayerController) -> [PanelColumn] {
+    func columns(for controller: PlayerController, chrome: PlayerChrome) -> [PanelColumn] {
         switch self {
         case .audio:
-            [dubs(controller), subtitles(controller)]
+            [dubs(controller), subtitles(controller, chrome)]
+        case .subtitles:
+            [subtitleSizes(), subtitleBackdrops(), subtitleShift(controller)]
         case .settings:
             [qualities(controller), speeds(controller)]
         }
@@ -67,7 +73,7 @@ extension PlayerPanel {
     }
 
     @MainActor
-    private func subtitles(_ controller: PlayerController) -> PanelColumn {
+    private func subtitles(_ controller: PlayerController, _ chrome: PlayerChrome) -> PanelColumn {
         let tracks = controller.stream?.subtitles ?? []
         guard !tracks.isEmpty else {
             return PanelColumn(id: "subtitles", title: "Субтитры", options: [], emptyText: "Нет субтитров")
@@ -80,7 +86,48 @@ extension PlayerPanel {
                 controller.selectSubtitle(track)
             }
         }
-        return PanelColumn(id: "subtitles", title: "Субтитры", options: [off] + options)
+        let look = PanelOption(id: "sub-look", title: String(localized: "Вид и сдвиг…"), symbol: "textformat.size") {
+            chrome.open(.subtitles, for: controller, fromKeyboard: chrome.highlightFromKeyboard)
+        }
+        return PanelColumn(id: "subtitles", title: "Субтитры", options: [off] + options + [look])
+    }
+
+    @MainActor
+    private func subtitleSizes() -> PanelColumn {
+        let look = SubtitleLook.shared
+        let options = SubtitleLook.Size.allCases.map { size in
+            PanelOption(id: "sub-size-\(size.id)", title: size.title, isSelected: size == look.size) { look.size = size }
+        }
+        return PanelColumn(id: "subtitle-sizes", title: "Размер", options: options, minWidth: 150)
+    }
+
+    @MainActor
+    private func subtitleBackdrops() -> PanelColumn {
+        let look = SubtitleLook.shared
+        let options = SubtitleLook.Backdrop.allCases.map { backdrop in
+            PanelOption(id: "sub-backdrop-\(backdrop.id)", title: backdrop.title, isSelected: backdrop == look.backdrop) { look.backdrop = backdrop }
+        }
+        return PanelColumn(id: "subtitle-backdrops", title: "Фон", options: options, minWidth: 150)
+    }
+
+    /// How far the subtitles are moved is in the heading, so the rows stay put while they are pressed.
+    @MainActor
+    private func subtitleShift(_ controller: PlayerController) -> PanelColumn {
+        let shift = controller.subtitleShift
+        let step = SubtitleLook.number(SubtitleLook.shiftStep)
+        let isEnabled = controller.canShiftSubtitles
+        let help = isEnabled ? nil : String(localized: "Сначала включите субтитры")
+        return PanelColumn(id: "subtitle-shift", title: SubtitleLook.shiftTitle(shift), options: [
+            PanelOption(id: "sub-shift-none", title: String(localized: "Без сдвига"), isSelected: shift == 0, isEnabled: isEnabled, help: help) {
+                controller.resetSubtitleShift(showsNotice: false)
+            },
+            PanelOption(id: "sub-shift-earlier", title: String(localized: "Раньше на \(step) с"), isEnabled: isEnabled, symbol: "minus", help: help) {
+                controller.shiftSubtitles(by: -SubtitleLook.shiftStep, showsNotice: false)
+            },
+            PanelOption(id: "sub-shift-later", title: String(localized: "Позже на \(step) с"), isEnabled: isEnabled, symbol: "plus", help: help) {
+                controller.shiftSubtitles(by: SubtitleLook.shiftStep, showsNotice: false)
+            },
+        ], minWidth: 210)
     }
 
     @MainActor
@@ -114,6 +161,14 @@ extension PlayerPanel {
 }
 
 extension PlayerChrome {
+    /// Opened from the keyboard, the arrows start at what is chosen.
+    func open(_ panel: PlayerPanel, for controller: PlayerController, fromKeyboard: Bool) {
+        self.panel = panel
+        guard fromKeyboard else { return }
+        highlight = startingSpot(in: panel.columns(for: controller, chrome: self))
+        highlightFromKeyboard = true
+    }
+
     /// Where the arrows start in a panel just opened: the chosen row of its first column.
     func startingSpot(in columns: [PanelColumn]) -> PanelSpot {
         let row = columns.first?.options.firstIndex(where: \.isSelected) ?? 0
@@ -172,7 +227,7 @@ struct PlayerPanelView: View {
     var focus: FocusState<PlayerControl?>.Binding
 
     var body: some View {
-        let columns = panel.columns(for: controller)
+        let columns = panel.columns(for: controller, chrome: chrome)
         HStack(alignment: .top, spacing: 17) {
             ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in
                 PanelColumnView(column: column, index: index, chrome: chrome, look: look, focus: focus)
@@ -241,7 +296,7 @@ private struct PanelColumnView: View {
                 }
             }
         }
-        .frame(minWidth: 190, alignment: .leading)
+        .frame(minWidth: column.minWidth, alignment: .leading)
     }
 
     private func rows(scrollTo proxy: ScrollViewProxy?) -> some View {
@@ -281,6 +336,10 @@ private struct PanelRow: View {
                 ZStack {
                     if option.isBusy {
                         ProgressView().controlSize(.mini)
+                    } else if let symbol = option.symbol {
+                        Image(systemName: symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .opacity(0.7)
                     } else {
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))

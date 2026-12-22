@@ -152,7 +152,7 @@ struct PlayerBottomBar: View {
                     Image(systemName: controller.subtitle == nil ? "captions.bubble" : "captions.bubble.fill")
                         .font(.system(size: 17, weight: .semibold))
                 }
-                .buttonStyle(PlayerIconButtonStyle(look: look, isOn: chrome.panel == .audio))
+                .buttonStyle(PlayerIconButtonStyle(look: look, isOn: [.audio, .subtitles].contains(chrome.panel)))
                 .focused(focus, equals: .audio)
                 .help("Озвучка и субтитры")
                 .accessibilityLabel("Озвучка и субтитры")

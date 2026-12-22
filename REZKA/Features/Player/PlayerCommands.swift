@@ -48,6 +48,8 @@ struct PlayerCommands: Commands {
                         set: { _ in controller?.selectSubtitle(track) }
                     ))
                 }
+                Divider()
+                SubtitleLookMenus(controller: controller, hasShortcuts: true)
             }
             .disabled(controller?.stream?.subtitles.isEmpty ?? true)
             Menu("Качество") {

@@ -14,6 +14,9 @@ struct SystemPlayerView: View {
     /// The time-left menu's values as they were when a menu opened; nil while none is open.
     @State private var frozenTimeLeft: TimeLeftSnapshot?
 
+    /// The window's, for the size of the subtitles.
+    @State private var width: CGFloat = 1280
+
     private let look = PlayerLook.current
 
     /// What the time-left item in the toolbar shows. Held still while its menu is open: the loaded
@@ -61,12 +64,7 @@ struct SystemPlayerView: View {
             }
 
             if let text = controller.subtitleText {
-                Text(text)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black, radius: 2)
-                    .shadow(color: .black, radius: 6)
+                SubtitleText(text: text, fontSize: SubtitleText.fontSize(inWidth: width))
                     .padding(.horizontal, 80)
                     // Above the floating playback controls.
                     .padding(.bottom, 96)
@@ -114,6 +112,7 @@ struct SystemPlayerView: View {
         .animation(.easeOut(duration: 0.2), value: controller.notice)
         .background(.black)
         .frame(minWidth: 640, minHeight: 360)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .navigationTitle(controller.request.title)
         .navigationSubtitle(controller.subtitleLine)
         .toolbar {
@@ -379,6 +378,8 @@ struct SystemPlayerView: View {
                         }
                     }
                 }
+                Divider()
+                SubtitleLookMenus(controller: controller)
             } label: {
                 Label(controller.subtitle?.label ?? String(localized: "Субтитры"), systemImage: "captions.bubble")
                     .labelStyle(.titleAndIcon)

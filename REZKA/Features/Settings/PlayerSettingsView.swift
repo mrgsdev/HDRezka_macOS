@@ -5,6 +5,7 @@ struct PlayerSettingsView: View {
     @State private var style = PlayerStyle.current
     @State private var quality = QualityPreference.current
     @AppStorage(FrozenVideoRecovery.key) private var recoversFrozenVideo = false
+    @State private var subtitles = SubtitleLook.shared
 
     var body: some View {
         Form {
@@ -47,9 +48,29 @@ struct PlayerSettingsView: View {
                 Text("Бывает, сервер не отдаёт часть видео: картинка застывает, а звук идёт дальше. Тогда плеер сам загрузит это место заново, в том же окне, со скоростью, озвучкой и субтитрами.")
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                SubtitleText(text: String(localized: "Так выглядят субтитры"), fontSize: 18)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 68)
+                    // A bright picture, where they are hardest to read.
+                    .background(LinearGradient(colors: [Color(red: 0.55, green: 0.7, blue: 0.82), Color(red: 0.93, green: 0.85, blue: 0.7)], startPoint: .top, endPoint: .bottom),
+                                in: RoundedRectangle(cornerRadius: 8))
+                Picker("Размер", selection: $subtitles.size) {
+                    ForEach(SubtitleLook.Size.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
+                Picker("Фон", selection: $subtitles.backdrop) {
+                    ForEach(SubtitleLook.Backdrop.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
+            } header: {
+                Text("Субтитры")
+            } footer: {
+                Text("Если субтитры спешат или отстают, сдвиньте их в самом плеере: кнопкой субтитров или клавишами ⌥⌘← и ⌥⌘→. Сдвиг запомнится для этого фильма или сериала.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 460)
+        .frame(width: 560, height: 660)
         // The quality may have changed in a player since the tab was last open.
         .onAppear { quality = QualityPreference.current }
     }

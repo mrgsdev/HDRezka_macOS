@@ -594,9 +594,44 @@ final class PlayerController {
             let cues = WebVTT.parse(text)
             guard let self, !Task.isCancelled, subtitle == track else { return }
             self.cues = cues
-            // Paused, no tick comes to show the line on screen now.
-            subtitleText = WebVTT.text(at: seekTarget ?? pendingSeek ?? currentPosition, in: cues)
+            refreshSubtitleText()
         }
+    }
+
+    /// The lines for where playback is, without waiting for a tick: paused, none comes.
+    private func refreshSubtitleText() {
+        showLines(at: seekTarget ?? pendingSeek ?? currentPosition)
+    }
+
+    private func showLines(at time: Double) {
+        let text = WebVTT.text(at: time - subtitleShift, in: cues)
+        if text != subtitleText { subtitleText = text }
+    }
+
+    /// Seconds the subtitles come later than their file says, below zero earlier.
+    var subtitleShift: Double { subtitle == nil ? 0 : SubtitleLook.shared.shift(for: shiftKey) }
+
+    var canShiftSubtitles: Bool { subtitle != nil }
+
+    /// Kept for the title and the dub: another dub may be of another cut, while the files of one are
+    /// late by the same in every language and every episode.
+    private var shiftKey: String { "\(request.postId)/\(request.translator.id)" }
+
+    /// `showsNotice` says over the video how far they are now, where nothing else shows it.
+    func shiftSubtitles(by seconds: Double, showsNotice: Bool = true) {
+        changeSubtitleShift(showsNotice: showsNotice) { $0 + seconds }
+    }
+
+    func resetSubtitleShift(showsNotice: Bool = true) {
+        changeSubtitleShift(showsNotice: showsNotice) { _ in 0 }
+    }
+
+    private func changeSubtitleShift(showsNotice: Bool, _ change: (Double) -> Double) {
+        guard canShiftSubtitles else { return }
+        SubtitleLook.shared.setShift(change(subtitleShift), for: shiftKey)
+        refreshSubtitleText()
+        guard showsNotice else { return }
+        show(notice: SubtitleLook.shiftText(subtitleShift).map { String(localized: "Субтитры \($0)") } ?? String(localized: "Субтитры без сдвига"))
     }
 
     // MARK: Progress
@@ -623,10 +658,7 @@ final class PlayerController {
         // stays meanwhile. The next episode sets it to 0 itself.
         if currentDuration > 0, duration != currentDuration, !isRecovering { duration = currentDuration }
         if Date().timeIntervalSince(lastNowPlayingUpdate) > 15 { updateNowPlaying() }
-        if !cues.isEmpty {
-            let text = WebVTT.text(at: time, in: cues)
-            if text != subtitleText { subtitleText = text }
-        }
+        if !cues.isEmpty { showLines(at: time) }
         if Date().timeIntervalSince(lastLocalSave) > 5 { recordProgress() }
         countWatched(upTo: time)
         updateTimeLeft()

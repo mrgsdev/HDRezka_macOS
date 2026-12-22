@@ -42,6 +42,7 @@ struct ShortcutsView: View {
             Shortcut(keys: ["M"], action: "Выключить или включить звук"),
             Shortcut(keys: ["⇧", "⌘", "N"], action: "Следующая серия"),
             Shortcut(keys: ["F"], action: "Во весь экран и обратно, или ⌃⌘F"),
+            Shortcut(keys: ["⌥", "⌘", "←", "→"], action: "Субтитры раньше или позже"),
             Shortcut(keys: ["Z"], action: "Масштаб: без полос или кадр целиком"),
             Shortcut(keys: ["Esc"], action: "Закрыть панель, выйти из полного экрана"),
             Shortcut(keys: ["⌘", "W"], action: "Закрыть плеер, позиция сохранится"),
@@ -81,7 +82,7 @@ struct ShortcutsView: View {
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
-        .frame(width: 450, height: 740)
+        .frame(width: 450, height: 780)
     }
 }
 

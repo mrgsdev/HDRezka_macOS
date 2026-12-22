@@ -73,6 +73,11 @@ struct PlayerView: View {
                     .transition(.opacity)
                 }
 
+                // Under the subtitles, which would lose their white to them.
+                if chrome.isVisible {
+                    shades.transition(.opacity)
+                }
+
                 subtitles(in: proxy.size)
 
                 if controller.isLoading || controller.isBuffering || controller.isRecovering {
@@ -181,22 +186,24 @@ struct PlayerView: View {
 
     // MARK: Controls
 
-    /// The dark shades at the top and bottom that keep the controls readable over a bright picture,
-    /// the title, the bottom bar and the open panel. All of it goes together after three seconds
-    /// without the mouse moving.
+    /// The dark shades at the top and bottom that keep the controls readable over a bright picture.
+    private var shades: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 120)
+            Spacer(minLength: 0)
+            LinearGradient(colors: [.clear, .black.opacity(0.5), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 210)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// The title, the bottom bar and the open panel. All of it goes together with the shades after
+    /// three seconds without the mouse moving.
     @ViewBuilder
     private func controls(in size: CGSize) -> some View {
         if chrome.isVisible {
             ZStack {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 120)
-                    Spacer(minLength: 0)
-                    LinearGradient(colors: [.clear, .black.opacity(0.5), .black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 210)
-                }
-                .allowsHitTesting(false)
-
                 PlayerTopBar(controller: controller, isFullScreen: session.isFullScreen)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(false)
@@ -233,19 +240,19 @@ struct PlayerView: View {
         return .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8))
     }
 
-    /// Over the bottom bar while it shows, lower while it is hidden, and sized to the window: a line
-    /// at 30 points in a window 1280 wide grows to 45 on a 1920 screen.
+    /// Over the bottom bar while it shows, lower while it is hidden.
     private func subtitles(in size: CGSize) -> some View {
         Group {
-            if let text = controller.subtitleText {
-                Text(text)
-                    .font(.system(size: min(max(size.width / 42, 22), 52), weight: .semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .shadow(color: .black, radius: 2)
-                    .shadow(color: .black, radius: 6)
+            // While their look is being picked, a sample stands in where no line is coming: paused between
+            // two, or with subtitles off. Playing, it would hide when a line starts from whoever is
+            // moving them in time.
+            let isPickingLook = chrome.panel == .subtitles
+            let needsSample = isPickingLook && (controller.subtitle == nil || !controller.isPlaying)
+            if let text = controller.subtitleText ?? (needsSample ? String(localized: "Так выглядят субтитры") : nil) {
+                SubtitleText(text: text, fontSize: SubtitleText.fontSize(inWidth: size.width))
                     .padding(.horizontal, 80)
-                    .padding(.bottom, chrome.isVisible ? 120 : 44)
+                    // Over the panel, which would cover half of the line.
+                    .padding(.bottom, isPickingLook ? min(272, size.height * 0.75) : chrome.isVisible ? 120 : 44)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
             }
@@ -269,11 +276,10 @@ struct PlayerView: View {
     }
 
     private func togglePanel(_ panel: PlayerPanel) {
-        chrome.panel = chrome.panel == panel ? nil : panel
-        // Opened from the keyboard, the arrows start at what is chosen.
-        if chrome.panel != nil, NSApp.currentEvent?.type == .keyDown {
-            chrome.highlight = chrome.startingSpot(in: panel.columns(for: controller))
-            chrome.highlightFromKeyboard = true
+        if chrome.panel == panel {
+            chrome.panel = nil
+        } else {
+            chrome.open(panel, for: controller, fromKeyboard: NSApp.currentEvent?.type == .keyDown)
         }
     }
 
@@ -303,7 +309,7 @@ struct PlayerView: View {
     /// from the keyboard keeps Space and Return for itself. Returns whether the key was used.
     private func handle(_ key: PlayerKey) -> Bool {
         if focusedControl != nil, key == .space || key == .enter { return false }
-        if let panel = chrome.panel, chrome.handlePanelKey(key, columns: panel.columns(for: controller)) {
+        if let panel = chrome.panel, chrome.handlePanelKey(key, columns: panel.columns(for: controller, chrome: chrome)) {
             return true
         }
         switch key {

@@ -31,10 +31,12 @@ final class PlayerSession {
     }
 }
 
-/// The two panels over the controls.
+/// The panels over the controls.
 enum PlayerPanel: Equatable {
     /// «Озвучка | Субтитры».
     case audio
+    /// «Размер | Фон | Сдвиг» of the subtitles, from the last row of the panel above.
+    case subtitles
     /// «Качество | Скорость».
     case settings
 }
@@ -95,8 +97,9 @@ final class PlayerChrome {
             guard panel != oldValue else { return }
             highlight = nil
             highlightFromKeyboard = false
-            // A panel taken away under the pointer never hears it leave.
-            isPointerOverPanel = false
+            // A panel taken away under the pointer never hears it leave; one that opens another in its
+            // place is still under it.
+            if panel == nil { isPointerOverPanel = false }
             poke()
         }
     }
