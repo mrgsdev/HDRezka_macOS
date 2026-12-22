@@ -61,7 +61,7 @@ struct TextShelf<Title: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { item in
                     TextRow(item: item)
-                        .cardActions(actions(item))
+                        .posterMenu(item, actions: actions(item))
                     Divider()
                 }
             }
@@ -92,7 +92,7 @@ struct TextList: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(items) { item in
                 TextRow(item: item)
-                    .cardActions(actions(item))
+                    .posterMenu(item, actions: actions(item))
                     .onAppear {
                         if item.id == items.last?.id {
                             Task { await onReachEnd() }

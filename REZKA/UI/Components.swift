@@ -139,7 +139,7 @@ struct PosterImage: View {
     }
 }
 
-/// An entry of a poster's context menu, e.g. "remove from this list".
+/// An entry a list adds to its posters' context menu, e.g. "remove from this list"; see `posterMenu`.
 struct CardAction: Identifiable {
     let title: LocalizedStringKey
     let systemImage: String
@@ -258,28 +258,13 @@ extension View {
     func reveal(delay: Double = 0, from edge: Edge = .bottom, distance: CGFloat = 18) -> some View {
         modifier(Reveal(delay: delay, edge: edge, distance: distance))
     }
-
-    @ViewBuilder
-    func cardActions(_ actions: [CardAction]) -> some View {
-        if actions.isEmpty {
-            self
-        } else {
-            contextMenu {
-                ForEach(actions) { action in
-                    Button(role: action.isDestructive ? .destructive : nil, action: action.perform) {
-                        Label(action.title, systemImage: action.systemImage)
-                    }
-                }
-            }
-        }
-    }
 }
 
 struct PosterCard: View {
     let item: MediaItem
     /// Nil fills the width it is given, as in a grid whose columns stretch with the window.
     var width: CGFloat? = Metrics.posterWidth
-    /// Shown on right-click; no menu when empty.
+    /// What this list adds to the poster's right-click menu.
     var actions: [CardAction] = []
 
     @ViewBuilder
@@ -336,7 +321,7 @@ struct PosterCard: View {
         }
         .buttonStyle(.plain)
         .help(item.title)
-        .cardActions(actions)
+        .posterMenu(item, actions: actions)
     }
 }
 

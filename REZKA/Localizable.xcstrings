@@ -8887,6 +8887,106 @@
           }
         }
       }
+    },
+    "Не напоминать о выходе": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Reminding Me"
+          }
+        }
+      }
+    },
+    "Скопировать ссылку": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Link"
+          }
+        }
+      }
+    },
+    "Загружаем папки…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading folders…"
+          }
+        }
+      }
+    },
+    "Уже в «%@»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in “%@”"
+          }
+        }
+      }
+    },
+    "Добавлено в «%@»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to “%@”"
+          }
+        }
+      }
+    },
+    "Уже вышло, можно смотреть": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already out, ready to watch"
+          }
+        }
+      }
+    },
+    "Появится в виджете «Скоро выйдет»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Will show in the Coming Up widget"
+          }
+        }
+      }
+    },
+    "Больше не напоминаем": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminder removed"
+          }
+        }
+      }
+    },
+    "Ссылка скопирована": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link copied"
+          }
+        }
+      }
+    },
+    "Папки «%@» больше нет.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The folder “%@” no longer exists."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

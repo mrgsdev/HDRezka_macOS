@@ -6,7 +6,10 @@ import Observation
 final class AuthSession {
     static let shared = AuthSession()
 
-    private(set) var isLoggedIn: Bool
+    private(set) var isLoggedIn: Bool {
+        // Here and not in the library window: signing out in Settings works with that window closed.
+        didSet { if oldValue, !isLoggedIn { PosterMenuModel.shared.signedOut() } }
+    }
     /// HDrezka Premium subscription, read from the page header on every page load.
     private(set) var isPremium: Bool
     /// The account's nickname from its profile settings on the site; nil until read.

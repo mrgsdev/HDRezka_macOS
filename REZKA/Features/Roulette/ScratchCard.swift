@@ -49,6 +49,15 @@ struct ScratchCard: View {
                 .onEnded { _ in isDragging = false }
         )
         .simultaneousGesture(TapGesture(count: 2).onEnded { open() })
+        // Only once the card is open: the link would give the pick away.
+        .overlay {
+            if isOpen, let item {
+                Color.clear
+                    .contentShape(RoundedRectangle(cornerRadius: 18))
+                    .posterMenu(item)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(isOpen ? (item?.title ?? "") : String(localized: "Скретч-карта"))
         .accessibilityAction(named: Text("Открыть")) { open() }

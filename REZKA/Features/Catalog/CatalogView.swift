@@ -44,6 +44,7 @@ struct CatalogView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 MediaGrid(items: loader.items) { await loader.loadMore() }
+                    .environment(\.posterMenuPlace, sort == .filter(.soon) ? .awaited : .list)
                 PagedFooter(loader: loader, emptyText: "Здесь пока ничего нет. Попробуйте другую сортировку")
             }
             .pagePadding()
@@ -167,10 +168,16 @@ struct ListingView: View {
     @State private var filter: CatalogFilter = .last
     @State private var loader = PagedLoader()
 
+    /// Titles still to come out, which can be reminded of.
+    private var isAwaited: Bool {
+        listing == .announcements || (listing.isSortable && filter == .soon)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 MediaGrid(items: loader.items) { await loader.loadMore() }
+                    .environment(\.posterMenuPlace, isAwaited ? .awaited : .list)
                 PagedFooter(loader: loader, emptyText: listing.isSortable ? "Здесь пока ничего нет. Попробуйте другую сортировку" : "Здесь пока ничего нет")
             }
             .pagePadding()

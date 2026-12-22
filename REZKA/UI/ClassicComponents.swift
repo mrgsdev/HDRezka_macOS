@@ -21,7 +21,7 @@ struct ClassicHoverLift: ViewModifier {
 struct ClassicPosterCard: View {
     let item: MediaItem
     var width: CGFloat = 170
-    /// Shown on right-click; no menu when empty.
+    /// What this list adds to the poster's right-click menu.
     var actions: [CardAction] = []
 
     var body: some View {
@@ -64,7 +64,7 @@ struct ClassicPosterCard: View {
         }
         .buttonStyle(.plain)
         .help(item.title)
-        .cardActions(actions)
+        .posterMenu(item, actions: actions)
     }
 }
 

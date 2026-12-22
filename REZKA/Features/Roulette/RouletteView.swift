@@ -378,6 +378,7 @@ private struct RouletteReel: View {
             NavigationLink(value: item) { poster }
                 .buttonStyle(.plain)
                 .help("Открыть карточку")
+                .posterMenu(item)
         } else {
             poster
         }
@@ -800,6 +801,7 @@ private struct TextReel: View {
                     NavigationLink(value: item) { title }
                         .buttonStyle(.plain)
                         .help("Открыть карточку")
+                        .posterMenu(item)
                 } else {
                     title
                 }

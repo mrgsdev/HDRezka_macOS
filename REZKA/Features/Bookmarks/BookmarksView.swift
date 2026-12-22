@@ -6,6 +6,8 @@ struct BookmarksView: View {
     }
 
     let model: BookmarksModel
+    /// A title's page is open over it.
+    var isCovered = false
 
     @State private var editor: Editor?
     @State private var folderName = ""
@@ -22,6 +24,7 @@ struct BookmarksView: View {
                     }
                 }
                 MediaGrid(items: model.loader.items, onReachEnd: { await model.loader.loadMore() }, actions: actions(for:))
+                    .environment(\.posterMenuPlace, .bookmarks)
                     // Another folder's posters come in afresh.
                     .id(model.selectedFolderId)
                 if model.selectedFolderId != nil {
@@ -89,14 +92,11 @@ struct BookmarksView: View {
         .task(id: model.selectedFolderId) {
             await model.showSelectedFolder()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .bookmarksChanged)) { _ in
-            model.isStale = true
-        }
-        .onAppear {
-            guard model.isStale else { return }
-            model.isStale = false
-            Task { await model.reload() }
-        }
+        .onAppear { reloadIfStale() }
+        // A title added from a poster's menu gets there after the answer, when this may be open already.
+        .onChange(of: model.isStale) { reloadIfStale() }
+        // Back from a title's page, however many folders were changed there: one look at the site.
+        .onChange(of: isCovered) { reloadIfStale() }
         .alert(editor == .rename ? "Переименовать папку" : "Новая папка", isPresented: Binding(
             get: { editor != nil },
             set: { if !$0 { editor = nil } }
@@ -189,7 +189,11 @@ struct BookmarksView: View {
         }
     }
 
-    /// Right-click menu on a poster: remove it from the folder or move it to another one.
+    private func reloadIfStale() {
+        if !isCovered { model.reloadIfStale() }
+    }
+
+    /// In a poster's right-click menu here: remove it from the folder or move it to another one.
     private func actions(for item: MediaItem) -> [CardAction] {
         guard let folder = model.selectedFolder else { return [] }
         let remove = CardAction(title: "Убрать из «\(folder.name)»", systemImage: "trash", isDestructive: true) {

@@ -74,6 +74,17 @@ struct MainView: View {
             // The first design cut straight to the next section.
             .animation(DesignVersion.isClassicLayout ? nil : .easeOut(duration: 0.18), value: item)
             .background(Brand.background)
+            .posterMenuResults()
+        }
+        .task {
+            // For the posters' menu, which can't change while it is open. In line behind the requests of
+            // the page on screen, so it doesn't hold them up.
+            try? await Task.sleep(for: .seconds(1))
+            await PosterMenuModel.shared.loadFoldersIfNeeded()
+        }
+        // Heard here and not in Bookmarks, which isn't there to hear it while another section is shown.
+        .onReceive(NotificationCenter.default.publisher(for: .bookmarksChanged)) { _ in
+            bookmarks.changedElsewhere()
         }
         .sheet(isPresented: $router.showsOnboarding) { OnboardingView().ecoStill() }
         .sheet(isPresented: $router.showsSidebarEditor) { SidebarEditor().ecoStill() }
@@ -151,7 +162,7 @@ struct MainView: View {
         case .collections:
             CollectionsView(model: collections)
         case .bookmarks:
-            BookmarksView(model: bookmarks)
+            BookmarksView(model: bookmarks, isCovered: paths[.bookmarks]?.isEmpty == false)
         case .stats:
             StatsView()
         }

@@ -222,8 +222,9 @@ final class RezkaClient {
 
     // MARK: Details & streams
 
-    func details(path: String) async throws -> MediaDetails {
-        let doc = try await document(url(path))
+    /// `fresh` never takes a page kept from before, for when what it says of the account decides what to send.
+    func details(path: String, fresh: Bool = false) async throws -> MediaDetails {
+        let doc = try await document(url(path), fresh: fresh)
         return try RezkaParser.details(in: doc, path: path, base: baseURL)
     }
 
@@ -515,8 +516,8 @@ final class RezkaClient {
         return components.url!
     }
 
-    private func document(_ url: URL) async throws -> Document {
-        let html = try await string(url)
+    private func document(_ url: URL, fresh: Bool = false) async throws -> Document {
+        let html = try await string(url, fresh: fresh)
         let doc = try SwiftSoup.parse(html, baseURL.absoluteString)
         let isLoginWall = try doc.select("#loginForm").first() != nil && doc.select(".b-content__main, #main").isEmpty()
         if try isLoginWall || doc.title().contains("Вход на HDrezka") {
@@ -528,8 +529,9 @@ final class RezkaClient {
         return doc
     }
 
-    private func string(_ url: URL) async throws -> String {
+    private func string(_ url: URL, fresh: Bool = false) async throws -> String {
         var request = URLRequest(url: url)
+        if fresh { request.cachePolicy = .reloadIgnoringLocalCacheData }
         request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Referer")
         return String(decoding: try await perform(request), as: UTF8.self)
     }
@@ -641,6 +643,7 @@ extension Notification.Name {
     /// Posted when a player window closes with another dub than it was opened with: its `postId` and
     /// `translatorId` come with it.
     static let dubChangedInPlayer = Notification.Name("dubChangedInPlayer")
-    /// Posted when bookmarks were changed outside the bookmarks screen, e.g. on a details page.
+    /// Posted when bookmarks were changed outside the bookmarks screen, e.g. on a details page. From a
+    /// poster's menu, the `postId` added and its `folderId` come with it.
     static let bookmarksChanged = Notification.Name("bookmarksChanged")
 }

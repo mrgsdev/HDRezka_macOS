@@ -559,10 +559,12 @@ struct StatsView: View {
         }
         .contentShape(Rectangle())
         if let title, let path = title.path {
-            NavigationLink(value: MediaItem(path: path, title: title.name, subtitle: "", posterURL: title.posterURL, kind: title.kind, badge: nil)) {
+            let item = MediaItem(path: path, title: title.name, subtitle: "", posterURL: title.posterURL, kind: title.kind, badge: nil)
+            NavigationLink(value: item) {
                 row
             }
             .buttonStyle(.plain)
+            .posterMenu(item)
         } else {
             row
         }
@@ -661,10 +663,12 @@ struct StatsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .help(title?.name ?? "")
         if let title, let path = title.path {
-            NavigationLink(value: MediaItem(path: path, title: title.name, subtitle: "", posterURL: title.posterURL, kind: title.kind, badge: nil)) {
+            let item = MediaItem(path: path, title: title.name, subtitle: "", posterURL: title.posterURL, kind: title.kind, badge: nil)
+            NavigationLink(value: item) {
                 poster
             }
             .buttonStyle(.plain)
+            .posterMenu(item)
         } else {
             poster
         }

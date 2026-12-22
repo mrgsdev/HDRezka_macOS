@@ -20,9 +20,15 @@ final class DetailsModel {
     private(set) var seasonsByTranslator: [String: [Season]] = [:]
     private(set) var isLoadingEpisodes = false
     private(set) var episodesError: Error?
-    /// The account's bookmark folders; nil hides the bookmark button (logged out).
-    private(set) var bookmarkFolders: [BookmarkFolder]?
+    /// The account's bookmark folders, the same as in the posters' menu, so one made there is here too;
+    /// nil hides the bookmark button (logged out).
+    var bookmarkFolders: [BookmarkFolder]? {
+        details?.bookmarkFolders.map { PosterMenuModel.shared.folders ?? $0 }
+    }
     private(set) var bookmarkedIn: Set<String> = []
+    /// Folders a title was put in from a poster's menu while this page loads, by post id: the page may
+    /// have been made before that.
+    @ObservationIgnored private var addedWhileLoading: [String: Set<String>] = [:]
     /// Shown in a "Не получилось" alert: a failed bookmark, watched-mark change, vote or like.
     var actionError: String?
     /// Schedule ids of the episodes marked "просмотрено" in the account.
@@ -73,8 +79,11 @@ final class DetailsModel {
 
     func load() async {
         state = .loading
+        addedWhileLoading = [:]
+        let asked = PosterMenuModel.shared.stamp
         do {
-            let details = try await RezkaClient.shared.details(path: item.path)
+            // Never a page kept from before: a folder it doesn't know the title is in would take it out.
+            let details = try await RezkaClient.shared.details(path: item.path, fresh: true)
             AgeBook.remember(details, path: item.path)
             let last = WatchProgressStore.shared.last(postId: details.postId)
             // Without Premium, premium dubs play only a teaser, so default to a free one.
@@ -84,8 +93,8 @@ final class DetailsModel {
                 ?? pool.first { $0.id == details.activeTranslatorId }
                 ?? pool.first
             translator = chosen
-            bookmarkFolders = details.bookmarkFolders
-            bookmarkedIn = details.bookmarkedIn
+            bookmarkedIn = details.bookmarkedIn.union(addedWhileLoading[details.postId] ?? [])
+            if let folders = details.bookmarkFolders { PosterMenuModel.shared.take(folders, asked: asked) }
             watchedEpisodes = Set(details.schedule.flatMap(\.episodes).filter(\.isWatched).map(\.id))
             siteRating = details.siteRating
             myRating = Self.myRatings[details.postId]
@@ -382,12 +391,25 @@ final class DetailsModel {
         }
     }
 
+    /// The title was bookmarked from a poster's menu on another page, over this one: without knowing it,
+    /// a click on that folder here would take the title out instead.
+    func bookmarkAdded(_ note: Notification) {
+        guard let postId = note.userInfo?["postId"] as? String,
+              let folder = note.userInfo?["folderId"] as? String else { return }
+        if let details {
+            if postId == details.postId { bookmarkedIn.insert(folder) }
+        } else {
+            addedWhileLoading[postId, default: []].insert(folder)
+        }
+    }
+
     /// Creates a folder and puts the title in it, like the site's "new folder" on a details page.
     func createBookmarkFolder(named name: String) async {
         guard let details, let name = name.nonEmpty else { return }
+        let asked = PosterMenuModel.shared.stamp
         do {
             let folder = try await RezkaClient.shared.createBookmarkFolder(name: name)
-            bookmarkFolders = [folder] + (bookmarkFolders ?? [])
+            PosterMenuModel.shared.change(asked: asked) { $0 = [folder] + $0.filter { $0.id != folder.id } }
             NotificationCenter.default.post(name: .bookmarksChanged, object: nil)
             try await RezkaClient.shared.addBookmark(postId: details.postId, folder: folder.id)
             bookmarkedIn.insert(folder.id)
