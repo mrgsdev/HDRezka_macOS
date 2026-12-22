@@ -36,9 +36,13 @@ struct OnboardingView: View {
         String(localized: "Используйте программу на свой страх и риск и соблюдайте законы своей страны."),
     ]
 
+    /// For those who took the tour before it told about subtitles: that page alone, once.
+    var isNews = false
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
     @AppStorage("onboardingSeen") private var isSeen = false
+    @AppStorage("subtitlesPageSeen") private var isNewsSeen = false
     @State private var index = 0
     @State private var isForward = true
     @State private var isFloating = false
@@ -98,7 +102,8 @@ struct OnboardingView: View {
                         text: String(localized: "В заголовке окна видно, насколько фильм или серия загрузились для быстрой перемотки.")),
              ],
              chips: ["1080p", "1,5×", String(localized: "Субтитры"), "⇧⌘N"]),
-        Page(id: 4, art: .symbol("dice.fill"),
+        subtitles,
+        Page(id: 5, art: .symbol("dice.fill"),
              title: String(localized: "Что посмотреть?"),
              subtitle: String(localized: "Когда не можете выбрать, пусть выберет случай."),
              features: [
@@ -110,7 +115,7 @@ struct OnboardingView: View {
                         text: String(localized: "Раздел, жанры, страны, годы и рейтинг IMDb.")),
              ],
              chips: [String(localized: "IMDb от 7"), String(localized: "Жанры"), String(localized: "Страны"), String(localized: "Годы")]),
-        Page(id: 5, art: .medal("films-100"),
+        Page(id: 6, art: .medal("films-100"),
              title: String(localized: "Итоги"),
              subtitle: String(localized: "Сколько, когда и что вы смотрели в REZKA."),
              features: [
@@ -126,7 +131,7 @@ struct OnboardingView: View {
                         text: String(localized: "Всё из Итогов, вместе с медалями и целями, можно сохранить в файл и перенести на другой Mac.")),
              ],
              chips: [String(localized: "Цель"), String(localized: "Паспорт"), String(localized: "Медали"), String(localized: "Озвучки")]),
-        Page(id: 6, art: .symbol("lock.shield.fill"),
+        Page(id: 7, art: .symbol("lock.shield.fill"),
              title: String(localized: "Детский режим"),
              subtitle: String(localized: "Спокойствие, если за Mac садятся дети. Включается в Настройках."),
              features: [
@@ -138,7 +143,7 @@ struct OnboardingView: View {
                         text: String(localized: "Если PIN забыт, поможет код, который показывается один раз.")),
              ],
              chips: ["0+", "6+", "12+", "16+"]),
-        Page(id: 7, art: .symbol("lightbulb.fill"),
+        Page(id: 8, art: .symbol("lightbulb.fill"),
              title: String(localized: "Полезные мелочи"),
              subtitle: String(localized: "Несколько вещей, которые пригодятся каждый день."),
              features: [
@@ -152,7 +157,7 @@ struct OnboardingView: View {
                         text: String(localized: "Открывается снова в меню Справка.")),
              ],
              chips: ["⌘F", "⌘/", "⌘,", "⇧⌘N"]),
-        Page(id: 8, art: .symbol("heart.text.square.fill"),
+        Page(id: 9, art: .symbol("heart.text.square.fill"),
              title: String(localized: "Пара слов от разработчика"),
              subtitle: String(localized: "Я сделал REZKA для себя, потому что сам смотрю через неё фильмы и сериалы каждый день. Буду рад, если приложение пригодится и вам. Только, пожалуйста, помните о правилах сайта."),
              features: [],
@@ -160,8 +165,27 @@ struct OnboardingView: View {
              isFarewell: true),
     ]
 
-    private var page: Page { Self.pages[index] }
-    private var isLast: Bool { index == Self.pages.count - 1 }
+    /// Came into the tour later than the rest; see `isNews`.
+    private static let subtitles = Page(id: 4, art: .symbol("captions.bubble.fill"),
+        title: String(localized: "Субтитры"),
+        subtitle: String(localized: "Слушайте на одном языке, читайте на другом."),
+        features: [
+            Feature(symbol: "list.bullet", title: String(localized: "Субтитры всех озвучек"),
+                    text: String(localized: "Кнопка субтитров в плеере открывает полный список при любой озвучке.")),
+            Feature(symbol: "text.bubble", title: String(localized: "Форсированные субтитры"),
+                    text: String(localized: "Только то, что осталось без перевода: надписи и реплики на другом языке.")),
+            Feature(symbol: "rectangle.topthird.inset.filled", title: String(localized: "Два языка сразу"),
+                    text: String(localized: "Например, русский снизу и английский сверху, чтобы учить язык. Вторые субтитры выбираются в том же списке.")),
+            Feature(symbol: "textformat.size", title: String(localized: "Размер и фон"),
+                    text: String(localized: "Меняются в самом плеере и в Настройках.")),
+            Feature(symbol: "arrow.left.and.right", title: String(localized: "Сдвиг"),
+                    text: String(localized: "Если субтитры спешат или отстают, сдвиньте их клавишами ⌥⌘← и ⌥⌘→. Сдвиг запомнится.")),
+        ],
+        chips: ["Русский", "English", String(localized: "Размер"), "⌥⌘→"])
+
+    private var pages: [Page] { isNews ? [Self.subtitles] : Self.pages }
+    private var page: Page { pages[index] }
+    private var isLast: Bool { index == pages.count - 1 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -177,6 +201,15 @@ struct OnboardingView: View {
             .frame(height: 28)
             .padding(.horizontal, 20)
             .padding(.top, 14)
+            // Esc closes the one page too, which has nothing to skip.
+            .background {
+                if isNews {
+                    Button("Закрыть", action: finish)
+                        .keyboardShortcut(.cancelAction)
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
+            }
 
             ZStack {
                 content(page)
@@ -215,6 +248,11 @@ struct OnboardingView: View {
                 .frame(width: 320, height: 400)
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
+                    if isNews {
+                        Text("Что нового")
+                            .font(.headline)
+                            .foregroundStyle(Brand.rose)
+                    }
                     Text(page.title)
                         .font(.system(size: 30, weight: .bold))
                     if !page.isFarewell {
@@ -377,22 +415,24 @@ struct OnboardingView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 6) {
-                ForEach(Self.pages) { item in
-                    Capsule()
-                        .fill(item.id == index ? AnyShapeStyle(Brand.roseGradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
-                        .frame(width: item.id == index ? 22 : 8, height: 8)
-                        .onTapGesture { go(to: item.id) }
+            if pages.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(pages) { item in
+                        Capsule()
+                            .fill(item.id == index ? AnyShapeStyle(Brand.roseGradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
+                            .frame(width: item.id == index ? 22 : 8, height: 8)
+                            .onTapGesture { go(to: item.id) }
+                    }
                 }
+                .animation(Motion.hover, value: index)
             }
-            .animation(Motion.hover, value: index)
             Spacer()
             if DesignVersion.isClassicLayout {
                 if index > 0 {
                     Button("Назад") { go(to: index - 1) }
                         .controlSize(.large)
                 }
-                Button(isLast ? "Начать" : "Далее") {
+                Button(isNews ? "Понятно" : isLast ? "Начать" : "Далее") {
                     if isLast { finish() } else { go(to: index + 1) }
                 }
                 .buttonStyle(.borderedProminent)
@@ -404,7 +444,7 @@ struct OnboardingView: View {
                         .buttonStyle(GlassButtonStyle())
                         .transition(.opacity)
                 }
-                Button(isLast ? "Начать" : "Далее") {
+                Button(isNews ? "Понятно" : isLast ? "Начать" : "Далее") {
                     if isLast { finish() } else { go(to: index + 1) }
                 }
                 .buttonStyle(PrimaryButtonStyle())
@@ -415,13 +455,14 @@ struct OnboardingView: View {
     }
 
     private func go(to target: Int) {
-        guard target != index, Self.pages.indices.contains(target) else { return }
+        guard target != index, pages.indices.contains(target) else { return }
         isForward = target > index
         withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { index = target }
     }
 
     private func finish() {
         isSeen = true
+        isNewsSeen = true
         dismiss()
     }
 }

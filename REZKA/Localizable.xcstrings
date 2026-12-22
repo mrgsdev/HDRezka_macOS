@@ -9277,6 +9277,106 @@
           }
         }
       }
+    },
+    "Слушайте на одном языке, читайте на другом.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen in one language, read in another."
+          }
+        }
+      }
+    },
+    "Субтитры всех озвучек": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitles of Every Dub"
+          }
+        }
+      }
+    },
+    "Кнопка субтитров в плеере открывает полный список при любой озвучке.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The subtitles button in the player opens the whole list, whichever dub you pick."
+          }
+        }
+      }
+    },
+    "Форсированные субтитры": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forced Subtitles"
+          }
+        }
+      }
+    },
+    "Только то, что осталось без перевода: надписи и реплики на другом языке.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what the dub leaves untranslated: signs and lines in another language."
+          }
+        }
+      }
+    },
+    "Два языка сразу": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two Languages at Once"
+          }
+        }
+      }
+    },
+    "Например, русский снизу и английский сверху, чтобы учить язык. Вторые субтитры выбираются в том же списке.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Russian below and English on top, for example, to learn a language. The second subtitles are picked in the same list."
+          }
+        }
+      }
+    },
+    "Размер и фон": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size and Background"
+          }
+        }
+      }
+    },
+    "Меняются в самом плеере и в Настройках.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change them right in the player or in Settings."
+          }
+        }
+      }
+    },
+    "Если субтитры спешат или отстают, сдвиньте их клавишами ⌥⌘← и ⌥⌘→. Сдвиг запомнится.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If subtitles run early or late, move them with ⌥⌘← and ⌥⌘→. The timing is remembered."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
