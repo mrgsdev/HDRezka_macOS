@@ -42,8 +42,8 @@ struct PlayerCommands: Commands {
                     get: { controller?.subtitle == nil },
                     set: { _ in controller?.selectSubtitle(nil) }
                 ))
-                ForEach(controller?.stream?.subtitles ?? []) { track in
-                    Toggle(track.label, isOn: Binding(
+                ForEach(controller?.menuSubtitleTracks ?? []) { track in
+                    Toggle(track.title, isOn: Binding(
                         get: { controller?.subtitle == track },
                         set: { _ in controller?.selectSubtitle(track) }
                     ))
@@ -51,7 +51,7 @@ struct PlayerCommands: Commands {
                 Divider()
                 SubtitleLookMenus(controller: controller, hasShortcuts: true)
             }
-            .disabled(controller?.stream?.subtitles.isEmpty ?? true)
+            .disabled(controller?.menuSubtitleTracks.isEmpty ?? true)
             Menu("Качество") {
                 ForEach(controller?.sortedQualities ?? []) { quality in
                     Toggle(quality.isPremium ? quality.label + " · Premium" : quality.label, isOn: Binding(

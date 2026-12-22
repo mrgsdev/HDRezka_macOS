@@ -147,7 +147,7 @@ struct PlayerBottomBar: View {
                 }
                 .padding(.trailing, 6)
             }
-            if controller.translators.count > 1 || controller.stream?.subtitles.isEmpty == false {
+            if controller.translators.count > 1 || !controller.subtitleTracks.isEmpty {
                 Button { onTogglePanel(.audio) } label: {
                     Image(systemName: controller.subtitle == nil ? "captions.bubble" : "captions.bubble.fill")
                         .font(.system(size: 17, weight: .semibold))
@@ -156,7 +156,7 @@ struct PlayerBottomBar: View {
                 .focused(focus, equals: .audio)
                 .help("Озвучка и субтитры")
                 .accessibilityLabel("Озвучка и субтитры")
-                .accessibilityValue(Text(verbatim: [controller.request.translator.name, controller.subtitle?.label].compactMap { $0 }.joined(separator: ", ")))
+                .accessibilityValue(Text(verbatim: [controller.request.translator.name, controller.subtitle?.title].compactMap { $0 }.joined(separator: ", ")))
             }
             Button { onTogglePanel(.settings) } label: {
                 Image(systemName: "gearshape")

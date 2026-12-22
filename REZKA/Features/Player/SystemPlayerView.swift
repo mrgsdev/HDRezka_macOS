@@ -135,9 +135,11 @@ struct SystemPlayerView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
             frozenTimeLeft = liveTimeLeft
+            controller.holdSubtitleMenus(true)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
             frozenTimeLeft = nil
+            controller.holdSubtitleMenus(false)
         }
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         // In full screen the video takes the whole screen; the toolbar slides in with the menu bar.
@@ -356,7 +358,7 @@ struct SystemPlayerView: View {
 
     @ViewBuilder
     private var subtitlesMenu: some View {
-        if let subtitles = controller.stream?.subtitles, !subtitles.isEmpty {
+        if !controller.menuSubtitleTracks.isEmpty {
             Menu {
                 Button {
                     controller.selectSubtitle(nil)
@@ -367,14 +369,14 @@ struct SystemPlayerView: View {
                         Text("Выключены")
                     }
                 }
-                ForEach(subtitles) { track in
+                ForEach(controller.menuSubtitleTracks) { track in
                     Button {
                         controller.selectSubtitle(track)
                     } label: {
                         if track == controller.subtitle {
-                            Label(track.label, systemImage: "checkmark")
+                            Label(track.title, systemImage: "checkmark")
                         } else {
-                            Text(track.label)
+                            Text(track.title)
                         }
                     }
                 }

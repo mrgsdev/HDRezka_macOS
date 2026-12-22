@@ -108,7 +108,7 @@ enum QualityPreference {
 enum SubtitlePreference {
     private static let key = "preferredSubtitle"
 
-    /// Label of the last chosen subtitle track, or nil when subtitles are off.
+    /// `id` of the last chosen subtitle track, or nil when subtitles are off.
     static var current: String? {
         get { UserDefaults.standard.string(forKey: key) }
         set { UserDefaults.standard.set(newValue, forKey: key) }

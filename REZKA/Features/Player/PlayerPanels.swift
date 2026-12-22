@@ -74,22 +74,25 @@ extension PlayerPanel {
 
     @MainActor
     private func subtitles(_ controller: PlayerController, _ chrome: PlayerChrome) -> PanelColumn {
-        let tracks = controller.stream?.subtitles ?? []
-        guard !tracks.isEmpty else {
+        let tracks = chrome.subtitles.tracks
+        let looking = !chrome.subtitles.isLooking ? [] : [
+            PanelOption(id: "sub-looking", title: String(localized: "Ищу в других озвучках…"), isEnabled: false, isBusy: true) {},
+        ]
+        guard !tracks.isEmpty || !looking.isEmpty else {
             return PanelColumn(id: "subtitles", title: "Субтитры", options: [], emptyText: "Нет субтитров")
         }
         let off = PanelOption(id: "sub-off", title: String(localized: "Выключены"), isSelected: controller.subtitle == nil) {
             controller.selectSubtitle(nil)
         }
         let options = tracks.map { track in
-            PanelOption(id: "sub-\(track.id)", title: track.label, isSelected: track == controller.subtitle) {
+            PanelOption(id: "sub-\(track.id)", title: track.title, isSelected: track == controller.subtitle) {
                 controller.selectSubtitle(track)
             }
         }
         let look = PanelOption(id: "sub-look", title: String(localized: "Вид и сдвиг…"), symbol: "textformat.size") {
             chrome.open(.subtitles, for: controller, fromKeyboard: chrome.highlightFromKeyboard)
         }
-        return PanelColumn(id: "subtitles", title: "Субтитры", options: [off] + options + [look])
+        return PanelColumn(id: "subtitles", title: "Субтитры", options: [off] + options + looking + [look])
     }
 
     @MainActor
@@ -169,10 +172,18 @@ extension PlayerChrome {
         highlightFromKeyboard = true
     }
 
-    /// Where the arrows start in a panel just opened: the chosen row of its first column.
-    func startingSpot(in columns: [PanelColumn]) -> PanelSpot {
-        let row = columns.first?.options.firstIndex(where: \.isSelected) ?? 0
-        return PanelSpot(column: 0, row: row)
+    /// Where the arrows start in a panel just opened: the chosen row of its first column, or of
+    /// `column`; nil when there is nothing to choose in it.
+    func startingSpot(in columns: [PanelColumn], column: Int = 0) -> PanelSpot? {
+        guard columns.indices.contains(column) else { return nil }
+        let options = columns[column].options
+        return (options.first(where: \.isSelected) ?? options.first).map { PanelSpot(column: column, id: $0.id) }
+    }
+
+    /// The place of the highlighted row in its column; nil once that row is gone.
+    private func highlightedRow(in columns: [PanelColumn]) -> Int? {
+        guard let spot = highlight, columns.indices.contains(spot.column) else { return nil }
+        return columns[spot.column].options.firstIndex { $0.id == spot.id }
     }
 
     /// ↑ ↓ move within a column past the rows that can't be chosen, ← → to the other column's chosen
@@ -186,29 +197,29 @@ extension PlayerChrome {
             panel = nil
             return true
         case .up, .down:
-            guard let spot = highlight else {
-                highlight = startingSpot(in: columns)
+            guard let spot = highlight, let current = highlightedRow(in: columns) else {
+                highlight = startingSpot(in: columns, column: highlight?.column ?? 0)
                 return true
             }
             let options = columns[spot.column].options
             let step = key == .up ? -1 : 1
-            var row = spot.row + step
+            var row = current + step
             while options.indices.contains(row), !options[row].isEnabled { row += step }
-            if options.indices.contains(row) { highlight = PanelSpot(column: spot.column, row: row) }
+            if options.indices.contains(row) { highlight = PanelSpot(column: spot.column, id: options[row].id) }
             return true
         case .left, .right:
-            let current = highlight ?? startingSpot(in: columns)
-            let column = current.column + (key == .left ? -1 : 1)
+            let row = highlightedRow(in: columns) ?? 0
+            let column = (highlight?.column ?? 0) + (key == .left ? -1 : 1)
             guard columns.indices.contains(column), !columns[column].options.isEmpty else { return true }
             let options = columns[column].options
-            highlight = PanelSpot(column: column, row: options.firstIndex(where: \.isSelected) ?? min(current.row, options.count - 1))
+            let option = options.first(where: \.isSelected) ?? options[min(row, options.count - 1)]
+            highlight = PanelSpot(column: column, id: option.id)
             return true
         case .enter, .space:
             guard key == .enter || highlightFromKeyboard,
-                  let spot = highlight, columns.indices.contains(spot.column),
-                  columns[spot.column].options.indices.contains(spot.row)
+                  let spot = highlight, let row = highlightedRow(in: columns)
             else { return false }
-            let option = columns[spot.column].options[spot.row]
+            let option = columns[spot.column].options[row]
             if option.isEnabled { option.action() }
             return true
         default:
@@ -301,8 +312,8 @@ private struct PanelColumnView: View {
 
     private func rows(scrollTo proxy: ScrollViewProxy?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            ForEach(Array(column.options.enumerated()), id: \.element.id) { row, option in
-                let spot = PanelSpot(column: index, row: row)
+            ForEach(column.options) { option in
+                let spot = PanelSpot(column: index, id: option.id)
                 PanelRow(option: option, isHighlighted: chrome.highlight == spot, look: look) { hovering in
                     guard hovering, option.isEnabled else { return }
                     chrome.highlight = spot
@@ -318,8 +329,8 @@ private struct PanelColumnView: View {
             voiceOverRow = column.options.first(where: \.isSelected)?.id
         }
         .onChange(of: chrome.highlight) { _, spot in
-            guard let proxy, let spot, spot.column == index, column.options.indices.contains(spot.row) else { return }
-            proxy.scrollTo(column.options[spot.row].id)
+            guard let proxy, let spot, spot.column == index, column.options.contains(where: { $0.id == spot.id }) else { return }
+            proxy.scrollTo(spot.id)
         }
     }
 }

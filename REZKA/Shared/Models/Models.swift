@@ -134,6 +134,9 @@ struct Translator: Identifiable, Hashable, Codable {
     var isAds = "0"
     var isDirector = "0"
     var isPremium = false
+
+    /// «Оригинал (+субтитры)»: the one the site keeps the full subtitles with.
+    var hasSubtitles: Bool { name.localizedCaseInsensitiveContains("субтитр") }
 }
 
 struct Episode: Identifiable, Hashable, Codable {
@@ -325,8 +328,20 @@ struct SubtitleTrack: Identifiable, Hashable {
     let label: String
     let url: URL
     let language: String?
+    /// Only what the dub leaves untranslated, signs and lines in another language: a few in a whole
+    /// film. The site names it like a full track, so it is told by how little there is in it.
+    var isForced = false
 
-    var id: String { label }
+    /// Also what is remembered as the viewer's choice.
+    var id: String { isForced ? label + " (forced)" : label }
+
+    var title: String { isForced ? String(localized: "\(label) (форсированные)") : label }
+
+    var forced: SubtitleTrack {
+        var track = self
+        track.isForced = true
+        return track
+    }
 }
 
 struct StreamInfo {

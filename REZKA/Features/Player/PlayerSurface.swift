@@ -38,7 +38,10 @@ struct PlayerSurface: NSViewRepresentable {
         view.onClick = onClick
         view.onDoubleClick = onDoubleClick
         view.onActivity = { session.chrome.poke() }
-        view.onMenuTracking = { began in session.chrome.openMenus = max(session.chrome.openMenus + (began ? 1 : -1), 0) }
+        view.onMenuTracking = { began in
+            session.chrome.openMenus = max(session.chrome.openMenus + (began ? 1 : -1), 0)
+            session.controller.holdSubtitleMenus(session.chrome.openMenus > 0)
+        }
         view.onWindowChange = { window in session.window = window }
         view.onFullScreenChange = { session.isFullScreen = $0 }
         view.onVisibilityChange = { visible in

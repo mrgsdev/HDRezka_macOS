@@ -41,10 +41,18 @@ enum PlayerPanel: Equatable {
     case settings
 }
 
-/// A row picked with the keyboard in an open panel: its column and its place in it.
+/// A row of an open panel: its column and its `id`, by which it stays the same row when others come
+/// in above it.
 struct PanelSpot: Equatable {
     var column: Int
-    var row: Int
+    var id: String
+}
+
+/// What the panel lists under «Субтитры».
+struct SubtitleList: Equatable {
+    var tracks: [SubtitleTrack] = []
+    /// Other dubs are still being asked: a line at the end says so.
+    var isLooking = false
 }
 
 /// The keys the player answers itself, by where they are on the keyboard rather than by the letter,
@@ -122,6 +130,11 @@ final class PlayerChrome {
     var isPointerOverBar = false
     var isPointerOverPanel = false
     var hasKeyboardFocus = false
+    /// The subtitles as the panel lists them; see `show`.
+    private(set) var subtitles = SubtitleList()
+    /// Newer ones, waiting for the pointer to stop.
+    @ObservationIgnored private var nextSubtitles: SubtitleList?
+    @ObservationIgnored private var subtitlesTask: Task<Void, Never>?
     /// The time-left menu or another menu is open.
     var openMenus = 0 {
         didSet { poke() }
@@ -135,6 +148,39 @@ final class PlayerChrome {
     @ObservationIgnored private var lastActivity = ContinuousClock.now
 
     static let idleDelay: Duration = .seconds(3)
+    /// How long the pointer rests before rows may move under it.
+    private static let restDelay: Duration = .seconds(1)
+
+    /// The list grows as the other dubs answer. While the pointer moves over the open panel, the rows
+    /// stay where they are, or a click would land on another than the one aimed at.
+    func show(_ list: SubtitleList) {
+        nextSubtitles = list
+        // Another episode's tracks aren't offered for a moment longer.
+        if list.tracks.isEmpty || !isPointerMovingOverPanel { return showNextSubtitles() }
+        guard subtitlesTask == nil else { return }
+        subtitlesTask = Task { [weak self] in
+            while self?.isPointerMovingOverPanel == true {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+            }
+            self?.showNextSubtitles()
+        }
+    }
+
+    private var isPointerMovingOverPanel: Bool {
+        panel != nil && isPointerOverPanel && ContinuousClock.now - lastActivity < Self.restDelay
+    }
+
+    private func showNextSubtitles() {
+        subtitlesTask?.cancel()
+        subtitlesTask = nil
+        guard let list = nextSubtitles else { return }
+        nextSubtitles = nil
+        guard list != subtitles else { return }
+        subtitles = list
+        // Another row may be under the pointer now: it lights up when the pointer moves.
+        if isPointerOverPanel, !highlightFromKeyboard { highlight = nil }
+    }
 
     /// The mouse moved, a key was pressed or playback paused: shows the controls and starts the count
     /// again. Called for every mouse move, so it only notes the time; one task waits out the count.
@@ -166,6 +212,8 @@ final class PlayerChrome {
     }
 
     func stop() {
+        subtitlesTask?.cancel()
+        subtitlesTask = nil
         hideTask?.cancel()
         hideTask = nil
     }

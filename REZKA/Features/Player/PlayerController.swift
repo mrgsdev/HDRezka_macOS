@@ -19,8 +19,14 @@ final class PlayerController {
     let player = AVPlayer()
     private(set) var stream: StreamInfo?
     private(set) var quality: StreamQuality?
+    /// The dub's own tracks and, as they are found, those of the title's other dubs.
+    private(set) var subtitleTracks: [SubtitleTrack] = []
+    /// The other dubs are still being asked for theirs: the list may grow.
+    private(set) var isLookingForSubtitles = false
     private(set) var subtitle: SubtitleTrack?
     private(set) var subtitleText: String?
+    /// The tracks as they were when a menu opened; nil while none is open.
+    private var heldSubtitleTracks: [SubtitleTrack]?
     private(set) var isLoading = true
     private(set) var speed: Float = 1
     var errorMessage: String?
@@ -106,6 +112,22 @@ final class PlayerController {
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var subtitleTask: Task<Void, Never>?
+    @ObservationIgnored private var moreSubtitlesTask: Task<Void, Never>?
+    /// What the site has with each dub for this episode, kept so that changing dubs asks for nothing twice.
+    @ObservationIgnored private var subtitlesByDub: [Translator: [SubtitleTrack]] = [:]
+    /// Dubs without an episode of this season: they aren't asked again in the next ones. One that has it
+    /// without subtitles is: forced ones come only with an episode that needs them.
+    @ObservationIgnored private var dubsBehind: Set<Translator> = []
+    /// How many lines there are in the files read so far.
+    @ObservationIgnored private var linesByFile: [URL: Int] = [:]
+    /// Files that didn't load, until they do.
+    @ObservationIgnored private var unreadFiles: Set<URL> = []
+    /// Where a file in the list came from.
+    @ObservationIgnored private var dubByFile: [URL: Translator] = [:]
+    /// Subtitle files of this episode, read or on their way.
+    @ObservationIgnored private var cuesByFile: [URL: Task<[SubtitleCue]?, Never>] = [:]
+    /// The track last picked, by `id`. Remembered for the next title too.
+    @ObservationIgnored private var subtitleChoice = SubtitlePreference.current
     @ObservationIgnored private var remoteSaveTask: Task<Void, Never>?
     @ObservationIgnored private var translatorTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -273,6 +295,14 @@ final class PlayerController {
         resetRecovery()
         // A track of the last episode still on its way is not this one's.
         subtitleTask?.cancel()
+        moreSubtitlesTask?.cancel()
+        isLookingForSubtitles = false
+        subtitleTracks = []
+        subtitlesByDub = [:]
+        cuesByFile = [:]
+        linesByFile = [:]
+        unreadFiles = []
+        dubByFile = [:]
         cues = []
         subtitleText = nil
 
@@ -292,7 +322,7 @@ final class PlayerController {
                 }
                 self.stream = stream
                 play(quality, at: startAt ?? savedPosition())
-                restoreSubtitle()
+                showSubtitles(of: stream)
             } catch where error.isCancellation {
                 // Another episode asked for, or the window closed: URLSession says so with its own
                 // error, which is no failure to show.
@@ -356,6 +386,7 @@ final class PlayerController {
         case .readyToPlay:
             isLoading = false
             duration = currentDuration
+            if stream != nil { updateSubtitleTracks() }
             if let pendingSeek {
                 self.pendingSeek = nil
                 // Until the jump lands, the seek bar, the time left and a save go by where it is
@@ -576,23 +607,267 @@ final class PlayerController {
         rate == 1 ? String(localized: "Обычная") : rate.formatted(.number.locale(AppLanguage.locale)) + "×"
     }
 
-    private func restoreSubtitle() {
-        let track = SubtitlePreference.current.flatMap { label in stream?.subtitles.first { $0.label == label } }
-        selectSubtitle(track, remember: false)
+    /// The dub's own tracks at once, then the rest: the site gives every dub only its own, so what
+    /// could be read hung on what was heard. With a dub that is often just the lines it leaves
+    /// untranslated, under the same «Русский» as the whole text of the original.
+    private func showSubtitles(of stream: StreamInfo) {
+        moreSubtitlesTask?.cancel()
+        let dub = request.translator
+        // Known from before with the same tracks, they stay: their files are read by now.
+        if subtitlesByDub[dub]?.map(\.label) != stream.subtitles.map(\.label) {
+            subtitlesByDub[dub] = stream.subtitles
+        }
+        isLookingForSubtitles = otherSubtitleSources.contains(where: isWorthAsking)
+        updateSubtitleTracks()
+        moreSubtitlesTask = Task { [weak self] in await self?.gatherSubtitles() }
     }
 
-    func selectSubtitle(_ track: SubtitleTrack?, remember: Bool = true) {
+    /// Asks the other dubs for theirs. What didn't come, a dub or a file, is asked for twice more, later
+    /// and quietly: one request lost isn't to leave the film without a language.
+    private func gatherSubtitles() async {
+        await askOtherDubs()
+        guard !Task.isCancelled else { return }
+        isLookingForSubtitles = false
+        restoreSubtitles()
+
+        for pause in [30, 180] {
+            guard !unreadFiles.isEmpty || otherSubtitleSources.contains(where: isWorthAsking) else { return }
+            try? await Task.sleep(for: .seconds(pause))
+            guard !Task.isCancelled else { return }
+            for file in unreadFiles {
+                _ = await readCues(from: file)
+                guard !Task.isCancelled else { return }
+            }
+            updateSubtitleTracks()
+            await askOtherDubs()
+            guard !Task.isCancelled else { return }
+        }
+    }
+
+    /// The original first, for the whole text; then, once the video plays, every other dub, one at a
+    /// time and with a pause: a title may have dozens, and the site stops answering to a rush. After two
+    /// in a row without an answer it is left alone.
+    private func askOtherDubs() async {
+        let current = request.translator
+        let original = originalTranslator
+        var failures = 0
+        if let original, original != current, await !loadSubtitles(of: original) { failures = 1 }
+        guard !Task.isCancelled else { return }
+        updateSubtitleTracks()
+        // Its files may be slow to come: the other dubs don't wait for them.
+        async let own: Void = tellForced(of: current)
+
+        while duration == 0 {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+        }
+        for dub in otherSubtitleSources where dub != original {
+            if failures < 2, isWorthAsking(dub) {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                failures = await loadSubtitles(of: dub) ? 0 : failures + 1
+            }
+            await tellForced(of: dub)
+            guard !Task.isCancelled else { return }
+        }
+        await own
+    }
+
+    private func isWorthAsking(_ dub: Translator) -> Bool {
+        guard subtitlesByDub[dub] == nil else { return false }
+        return dub == originalTranslator || !dubsBehind.contains(dub) && !translatorsWithoutEpisode.contains(dub.id)
+    }
+
+    /// Returns false when the site doesn't answer, or not with what was asked for. A dub without this
+    /// episode is an answer too: it has nothing.
+    private func loadSubtitles(of dub: Translator) async -> Bool {
+        guard subtitlesByDub[dub] == nil else { return true }
+        let request = request
+        do {
+            let tracks = try await RezkaClient.shared.stream(
+                postId: request.postId,
+                translator: dub,
+                seasonId: request.seasonId,
+                episodeId: request.episodeId,
+                favs: request.favs
+            ).subtitles
+            guard !Task.isCancelled else { return false }
+            subtitlesByDub[dub] = tracks
+            return true
+        } catch {
+            guard !Task.isCancelled else { return false }
+            switch error as? RezkaError {
+            case .noStreams, .site:
+                subtitlesByDub[dub] = []
+                dubsBehind.insert(dub)
+                return true
+            case .parsing, .loginRequired, .badStatus, nil:
+                return false
+            }
+        }
+    }
+
+    /// Reads the dub's files to tell its forced tracks, and the original's to compare them with. Not
+    /// those that would add nothing: the list has the language in full and forced already.
+    private func tellForced(of dub: Translator) async {
+        let original = originalTranslator.flatMap { subtitlesByDub[$0] } ?? []
+        for track in subtitlesByDub[dub] ?? [] where dub != originalTranslator {
+            if linesByFile[track.url] == nil {
+                if dub != request.translator, subtitleTracks.filter({ $0.label == track.label }).count > 1 { continue }
+                guard !unreadFiles.contains(track.url), await readCues(from: track.url) != nil else { continue }
+                guard !Task.isCancelled else { return }
+            }
+            let whole = original.first { $0.label == track.label } ?? original.first
+            if let whole, linesByFile[whole.url] == nil, !unreadFiles.contains(whole.url) { _ = await readCues(from: whole.url) }
+            guard !Task.isCancelled else { return }
+        }
+        guard !Task.isCancelled else { return }
+        updateSubtitleTracks()
+    }
+
+    /// A forced track has less than half the lines the original has in the same language, or less than a
+    /// quarter of what it has in another, whose lines are split differently. Without the original it goes
+    /// by the other files, or by less than a line in three minutes: few lines alone may be all there is
+    /// in a film with little talk. Nothing is said about a file not read yet.
+    private func isForced(_ track: SubtitleTrack, of dub: Translator) -> Bool {
+        guard dub != originalTranslator, let lines = linesByFile[track.url] else { return false }
+        let original = originalTranslator.flatMap { subtitlesByDub[$0] } ?? []
+        if let same = original.first(where: { $0.label == track.label }).flatMap({ linesByFile[$0.url] }) {
+            return lines * 2 < same
+        }
+        if let other = original.compactMap({ linesByFile[$0.url] }).max() { return lines * 4 < other }
+        let others = linesByFile.filter { $0.key != track.url }.values.max() ?? 0
+        return lines * 4 < others || Double(lines) * 3 < duration / 60
+    }
+
+    /// One full and one forced track for each language: the dub's own when it has one, as it fits in
+    /// time, else the original's, else the first other dub's. The languages keep their places when
+    /// the dub changes.
+    private func updateSubtitleTracks() {
+        let current = request.translator
+        let original = originalTranslator
+        var full: [String: SubtitleTrack] = [:]
+        var forced: [String: SubtitleTrack] = [:]
+        // The dub's own not read yet, which may be forced ones, and files that didn't load: only where
+        // no other dub has the language.
+        var doubtful: [String: SubtitleTrack] = [:]
+        dubByFile = [:]
+        for dub in [current] + otherSubtitleSources {
+            for track in subtitlesByDub[dub] ?? [] {
+                if dubByFile[track.url] == nil { dubByFile[track.url] = dub }
+                if isForced(track, of: dub) {
+                    if forced[track.label] == nil { forced[track.label] = track.forced }
+                } else if linesByFile[track.url] != nil || (dub == original && !unreadFiles.contains(track.url)) {
+                    if full[track.label] == nil { full[track.label] = track }
+                } else if dub == current || dub == original {
+                    if doubtful[track.label] == nil { doubtful[track.label] = track }
+                }
+            }
+        }
+        full.merge(doubtful) { known, _ in known }
+
+        var languages: [String] = []
+        for dub in [original].compactMap({ $0 }) + translators {
+            for track in subtitlesByDub[dub] ?? [] where !languages.contains(track.label) { languages.append(track.label) }
+        }
+        let tracks = languages.flatMap { [full[$0], forced[$0]].compactMap { $0 } }
+        if tracks != subtitleTracks { subtitleTracks = tracks }
+        restoreSubtitles()
+    }
+
+    /// The dub whose subtitles are the whole text.
+    private var originalTranslator: Translator? {
+        let subtitled = subtitleSources.filter(\.hasSubtitles)
+        return subtitled.first { $0.name.localizedCaseInsensitiveContains("оригинал") } ?? subtitled.first
+    }
+
+    /// The dubs whose subtitles fit: of the same cut as the one playing, or the lines would be off in time.
+    private var subtitleSources: [Translator] {
+        translators.filter {
+            $0.isDirector == request.translator.isDirector && (!$0.isPremium || AuthSession.shared.isPremium)
+        }
+    }
+
+    /// All but the one playing, the original first.
+    private var otherSubtitleSources: [Translator] {
+        let original = originalTranslator
+        return (subtitleSources.filter { $0 == original } + subtitleSources.filter { $0 != original }).filter { $0 != request.translator }
+    }
+
+    /// nil when the file didn't load; asked for again, it is tried again.
+    private func readCues(from file: URL) async -> [SubtitleCue]? {
+        if let reading = cuesByFile[file] { return await reading.value }
+        let reading = Task { [weak self] () -> [SubtitleCue]? in
+            let cues = (try? await RezkaClient.shared.downloadText(file)).map(WebVTT.parse)
+            // Noted before anyone waiting for the file goes on. Not for the episode before, whose files
+            // are let go of.
+            if let self, cuesByFile[file] != nil {
+                linesByFile[file] = cues?.count
+                if cues == nil {
+                    cuesByFile[file] = nil
+                    unreadFiles.insert(file)
+                } else {
+                    unreadFiles.remove(file)
+                }
+            }
+            return cues
+        }
+        cuesByFile[file] = reading
+        return await reading.value
+    }
+
+    /// The track chosen last. The full one missing, the forced one in its language. The
+    /// forced one missing, what this dub itself has in the language; with the original that is the whole
+    /// text, so only once no dub turned out to have a forced one.
+    private func restoreSubtitles() {
+        let track = subtitleChoice.flatMap { choice in
+            subtitleTracks.first { $0.id == choice }
+                ?? subtitleTracks.first { $0.label == choice }
+                ?? (request.translator == originalTranslator && isLookingForSubtitles ? nil : subtitlesByDub[request.translator]?.first { $0.forced.id == choice })
+        }
+        if let track, track.url == subtitle?.url, !cues.isEmpty || unreadFiles.contains(track.url) {
+            // The same file: at most it has turned out to be a forced one.
+            if track != subtitle { subtitle = track }
+        } else {
+            selectSubtitle(track, remember: false)
+        }
+
+        // Another dub may have a shift of its own.
+        refreshSubtitleText()
+    }
+
+    /// The tracks as a menu lists them: held still while one is open, as its items would move from under
+    /// the pointer with every dub that answers.
+    var menuSubtitleTracks: [SubtitleTrack] { heldSubtitleTracks ?? subtitleTracks }
+
+    /// Called when a menu opens anywhere in the app, and when it closes.
+    func holdSubtitleMenus(_ isOpen: Bool) {
+        guard isOpen != (heldSubtitleTracks != nil) else { return }
+        heldSubtitleTracks = isOpen ? subtitleTracks : nil
+    }
+
+    /// The track as it is known now: the list it was picked from may have been held still since it changed.
+    /// nil when the episode it belongs to is no longer the one playing.
+    private func listed(_ track: SubtitleTrack) -> SubtitleTrack? {
+        subtitleTracks.first { $0.id == track.id } ?? subtitleTracks.first { $0.url == track.url }
+    }
+
+    func selectSubtitle(_ picked: SubtitleTrack?, remember: Bool = true) {
+        let track = remember ? picked.flatMap(listed) : picked
         subtitle = track
         cues = []
         subtitleText = nil
-        if remember { SubtitlePreference.current = track?.label }
+        if remember {
+            subtitleChoice = (track ?? picked)?.id
+            SubtitlePreference.current = subtitleChoice
+        }
 
         subtitleTask?.cancel()
         guard let track else { return }
         subtitleTask = Task { [weak self] in
-            guard let text = try? await RezkaClient.shared.downloadText(track.url) else { return }
-            let cues = WebVTT.parse(text)
-            guard let self, !Task.isCancelled, subtitle == track else { return }
+            let cues = await self?.readCues(from: track.url)
+            guard let self, !Task.isCancelled, subtitle?.url == track.url else { return }
+            guard let cues else { return updateSubtitleTracks() }
             self.cues = cues
             refreshSubtitleText()
         }
@@ -604,18 +879,24 @@ final class PlayerController {
     }
 
     private func showLines(at time: Double) {
-        let text = WebVTT.text(at: time - subtitleShift, in: cues)
+        let text = WebVTT.text(at: time - shift(of: subtitle), in: cues)
         if text != subtitleText { subtitleText = text }
     }
 
     /// Seconds the subtitles come later than their file says, below zero earlier.
-    var subtitleShift: Double { subtitle == nil ? 0 : SubtitleLook.shared.shift(for: shiftKey) }
+    var subtitleShift: Double { shift(of: subtitle) }
 
     var canShiftSubtitles: Bool { subtitle != nil }
 
-    /// Kept for the title and the dub: another dub may be of another cut, while the files of one are
-    /// late by the same in every language and every episode.
-    private var shiftKey: String { "\(request.postId)/\(request.translator.id)" }
+    private func shift(of track: SubtitleTrack?) -> Double {
+        track.map { SubtitleLook.shared.shift(for: shiftKey(of: $0)) } ?? 0
+    }
+
+    /// Kept for the title, the dub playing and the dub the file came with: another dub may be of another
+    /// cut, while the files of one are late by the same in every language and every episode.
+    private func shiftKey(of track: SubtitleTrack) -> String {
+        "\(request.postId)/\(request.translator.id)/\((dubByFile[track.url] ?? request.translator).id)"
+    }
 
     /// `showsNotice` says over the video how far they are now, where nothing else shows it.
     func shiftSubtitles(by seconds: Double, showsNotice: Bool = true) {
@@ -627,8 +908,8 @@ final class PlayerController {
     }
 
     private func changeSubtitleShift(showsNotice: Bool, _ change: (Double) -> Double) {
-        guard canShiftSubtitles else { return }
-        SubtitleLook.shared.setShift(change(subtitleShift), for: shiftKey)
+        guard let key = subtitle.map(shiftKey) else { return }
+        SubtitleLook.shared.setShift(change(SubtitleLook.shared.shift(for: key)), for: key)
         refreshSubtitleText()
         guard showsNotice else { return }
         show(notice: SubtitleLook.shiftText(subtitleShift).map { String(localized: "Субтитры \($0)") } ?? String(localized: "Субтитры без сдвига"))
@@ -658,7 +939,7 @@ final class PlayerController {
         // stays meanwhile. The next episode sets it to 0 itself.
         if currentDuration > 0, duration != currentDuration, !isRecovering { duration = currentDuration }
         if Date().timeIntervalSince(lastNowPlayingUpdate) > 15 { updateNowPlaying() }
-        if !cues.isEmpty { showLines(at: time) }
+        showLines(at: time)
         if Date().timeIntervalSince(lastLocalSave) > 5 { recordProgress() }
         countWatched(upTo: time)
         updateTimeLeft()
@@ -849,6 +1130,7 @@ final class PlayerController {
         translatorTask?.cancel()
         pendingTranslator = nil
         translatorsWithoutEpisode = []
+        if next.seasonId != request.seasonId { dubsBehind = [] }
         request.seasonId = next.seasonId
         request.episodeId = next.id
         player.pause()
@@ -929,7 +1211,7 @@ final class PlayerController {
                 self.pendingTranslator = nil
                 self.resetRecovery()
                 self.play(quality, at: position, autoplay: autoplay)
-                self.restoreSubtitle()
+                self.showSubtitles(of: stream)
                 self.updateNowPlaying()
             } catch where error.isCancellation {
             } catch {
@@ -987,6 +1269,7 @@ final class PlayerController {
         }
         loadTask?.cancel()
         subtitleTask?.cancel()
+        moreSubtitlesTask?.cancel()
         translatorTask?.cancel()
         noticeTask?.cancel()
         nowPlaying.stop()

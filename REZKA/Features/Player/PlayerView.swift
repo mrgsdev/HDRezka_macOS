@@ -156,6 +156,9 @@ struct PlayerView: View {
         .navigationTitle(controller.request.title)
         .focusedSceneValue(\.playerSession, session)
         .onChange(of: controller.isPlaying) { _, _ in chrome.poke() }
+        .onChange(of: SubtitleList(tracks: controller.subtitleTracks, isLooking: controller.isLookingForSubtitles), initial: true) { _, list in
+            chrome.show(list)
+        }
         .onChange(of: focusedControl) { _, control in chrome.hasKeyboardFocus = control != nil }
         .onAppear {
             controller.onClose = { dismiss() }

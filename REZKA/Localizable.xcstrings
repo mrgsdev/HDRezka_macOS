@@ -9227,6 +9227,26 @@
           }
         }
       }
+    },
+    "%@ (форсированные)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (forced)"
+          }
+        }
+      }
+    },
+    "Ищу в других озвучках…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking in other dubs…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
