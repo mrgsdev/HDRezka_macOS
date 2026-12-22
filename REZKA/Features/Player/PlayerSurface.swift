@@ -20,8 +20,6 @@ struct PlayerSurface: NSViewRepresentable {
         view.player = session.controller.player
         session.pictureInPicture.attach(view.playerLayer)
         configure(view)
-        // The keys reach the player without clicking it first.
-        DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
         return view
     }
 
@@ -132,11 +130,20 @@ final class PlayerVideoView: NSView {
 
     // MARK: Window
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        // The next title's view takes the window with the title bar shown.
+        setTitleBarHidden(false)
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopWatching()
         onWindowChange?(window)
         guard let window else { return }
+        // The keys reach the player without clicking it first, also when it takes the place of another
+        // title's, which leaves the window in the same go.
+        DispatchQueue.main.async { [weak self] in self?.window?.makeFirstResponder(self) }
         window.acceptsMouseMovedEvents = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel, .keyDown]) { [weak self] event in
             let handled = MainActor.assumeIsolated { () -> Bool in
@@ -253,6 +260,7 @@ final class PictureInPictureModel: NSObject, AVPictureInPictureControllerDelegat
     private(set) var isActive = false
     @ObservationIgnored private var controller: AVPictureInPictureController?
     @ObservationIgnored private var possibleObservation: NSKeyValueObservation?
+    @ObservationIgnored private var isOver = false
 
     func attach(_ layer: AVPlayerLayer) {
         guard controller == nil, AVPictureInPictureController.isPictureInPictureSupported(),
@@ -277,7 +285,9 @@ final class PictureInPictureModel: NSObject, AVPictureInPictureControllerDelegat
         }
     }
 
+    /// With the player itself, whose window may be closing: it isn't brought forward again.
     func stop() {
+        isOver = true
         if controller?.isPictureInPictureActive == true { controller?.stopPictureInPicture() }
     }
 
@@ -297,7 +307,7 @@ final class PictureInPictureModel: NSObject, AVPictureInPictureControllerDelegat
     nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
         Task { @MainActor in
             let window = (controller.playerLayer.delegate as? NSView)?.window
-            if let window {
+            if let window, !self.isOver {
                 if window.isMiniaturized { window.deminiaturize(nil) }
                 window.makeKeyAndOrderFront(nil)
                 NSApp.activate()

@@ -85,11 +85,12 @@ final class DetailsModel {
             // Never a page kept from before: a folder it doesn't know the title is in would take it out.
             let details = try await RezkaClient.shared.details(path: item.path, fresh: true)
             AgeBook.remember(details, path: item.path)
-            let last = WatchProgressStore.shared.last(postId: details.postId)
+            // Playing now, perhaps in a dub picked there a moment ago, else watched last.
+            let lastDub = PlayerPresenter.shared.dub(of: details.postId) ?? WatchProgressStore.shared.last(postId: details.postId)?.translatorId
             // Without Premium, premium dubs play only a teaser, so default to a free one.
             let playable = AuthSession.shared.isPremium ? details.translators : details.translators.filter { !$0.isPremium }
             let pool = playable.isEmpty ? details.translators : playable
-            let chosen = pool.first { $0.id == last?.translatorId }
+            let chosen = pool.first { $0.id == lastDub }
                 ?? pool.first { $0.id == details.activeTranslatorId }
                 ?? pool.first
             translator = chosen
@@ -491,7 +492,7 @@ final class DetailsModel {
         details.map { ParentalControl.shared.allows($0, kind: kind) } ?? true
     }
 
-    func play(episode: Episode? = nil, from position: Double? = nil) {
+    func play(episode: Episode? = nil, from position: Double? = nil, startingOver: Bool = false) {
         guard let details, let translator else { return }
         guard isAllowed else {
             actionError = String(localized: "Этот тайтл недоступен в детском режиме.")
@@ -502,7 +503,7 @@ final class DetailsModel {
             actionError = String(localized: "Это видео недоступно в вашем регионе.")
             return
         }
-        PlayerPresenter.present(PlaybackRequest(
+        PlayerPresenter.shared.present(PlaybackRequest(
             postId: details.postId,
             title: details.title,
             posterURL: details.posterURL ?? item.posterURL,
@@ -512,6 +513,7 @@ final class DetailsModel {
             seasonId: episode?.seasonId,
             episodeId: episode?.id,
             startPosition: position,
+            startsOver: startingOver,
             genres: details.info("Жанр")?.components(separatedBy: ", "),
             kind: item.kind == .unknown ? (details.isSeries ? .series : .film) : item.kind,
             path: details.path,

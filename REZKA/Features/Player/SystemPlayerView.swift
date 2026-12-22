@@ -6,7 +6,7 @@ import SwiftUI
 /// window's toolbar. It plays through the same controller as the app's own player, so progress, the
 /// dub, the Playback menu, Now Playing and the recovery of a frozen picture work the same.
 struct SystemPlayerView: View {
-    @State private var session: PlayerSession
+    let session: PlayerSession
     @Environment(\.dismiss) private var dismiss
     @AppStorage("playerTimeLeftStyle") private var timeLeftStyle = TimeLeftStyle.both
     /// The loaded share after the time, until all of the video is in.
@@ -27,10 +27,6 @@ struct SystemPlayerView: View {
         let speed: Float
         let loadedShare: String?
         let loadedLine: String?
-    }
-
-    init(request: PlaybackRequest) {
-        _session = State(initialValue: PlayerSession(request: request))
     }
 
     private var controller: PlayerController { session.controller }
@@ -160,9 +156,7 @@ struct SystemPlayerView: View {
             guard ParentalControl.shared.allows(controller.request) else { return dismiss() }
             controller.start()
         }
-        .onDisappear {
-            controller.finish()
-        }
+        .onDisappear { PlayerPresenter.shared.closed(session) }
         .alert("Не удалось воспроизвести", isPresented: Binding(
             get: { controller.errorMessage != nil },
             set: { if !$0 { controller.errorMessage = nil } }
@@ -455,6 +449,12 @@ private final class TitleBarHidingPlayerView: AVPlayerView {
     private var hideTimer: Timer?
     private var openMenus = 0
     private var isTitleBarHidden = false
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        // The next title's view takes the window with the title bar shown.
+        setTitleBarHidden(false)
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

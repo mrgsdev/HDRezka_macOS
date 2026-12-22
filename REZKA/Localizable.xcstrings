@@ -8318,12 +8318,12 @@
         }
       }
     },
-    "Выбор действует со следующего видео, открытые окна плеера останутся как есть. Прогресс, озвучка, меню «Воспроизведение» и горячие клавиши работают в обоих.": {
+    "Выбор действует со следующего видео, открытый плеер останется как есть. Прогресс, озвучка, меню «Воспроизведение» и горячие клавиши работают в обоих.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The choice applies from the next video; player windows already open stay as they are. Progress, the dub, the Playback menu and the shortcuts work in both."
+            "value": "The choice applies from the next video; a player already open stays as it is. Progress, the dub, the Playback menu and the shortcuts work in both."
           }
         }
       }

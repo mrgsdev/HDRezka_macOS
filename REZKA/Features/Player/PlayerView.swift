@@ -5,7 +5,7 @@ import SwiftUI
 /// app's design: the title at the top, the seek bar and the buttons at the bottom, panels for the dub,
 /// subtitles, quality and speed. Subtitles are drawn over the video too.
 struct PlayerView: View {
-    @State private var session: PlayerSession
+    let session: PlayerSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedControl: PlayerControl?
@@ -23,10 +23,6 @@ struct PlayerView: View {
     private struct Pulse: Equatable {
         let id = UUID()
         let symbol: String
-    }
-
-    init(request: PlaybackRequest) {
-        _session = State(initialValue: PlayerSession(request: request))
     }
 
     private var controller: PlayerController { session.controller }
@@ -172,11 +168,7 @@ struct PlayerView: View {
                 AccessibilityNotification.Announcement(String(localized: "Плеер обновился")).post()
             }
         }
-        .onDisappear {
-            chrome.stop()
-            session.pictureInPicture.stop()
-            controller.finish()
-        }
+        .onDisappear { PlayerPresenter.shared.closed(session) }
         .alert("Не удалось воспроизвести", isPresented: Binding(
             get: { controller.errorMessage != nil },
             set: { if !$0 { controller.errorMessage = nil } }

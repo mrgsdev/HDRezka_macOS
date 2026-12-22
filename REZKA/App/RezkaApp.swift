@@ -26,14 +26,9 @@ struct RezkaApp: App {
         // The widget's links open a title here; with the window closed, they bring it back.
         .handlesExternalEvents(matching: [AppLink.scheme])
 
-        WindowGroup("Плеер", id: PlayerStyle.custom.windowID, for: PlaybackRequest.self) { $request in
-            if let request {
-                PlayerView(request: request)
-                    .environment(AuthSession.shared)
-                    .ecoStill()
-                    // Video looks best framed in dark, whatever the app's theme.
-                    .preferredColorScheme(.dark)
-            }
+        // Always opened with the same value, so there is never a second window of it.
+        WindowGroup("Плеер", id: PlayerStyle.custom.windowID, for: PlayerStyle.self) { _ in
+            PlayerWindow(style: .custom)
         }
         .defaultSize(width: 1280, height: 760)
         // The player draws its own title over the video; the window buttons float over it and fade
@@ -46,13 +41,8 @@ struct RezkaApp: App {
 
         // The system player, for Settings → Плеер → «Системный»: with the title bar and toolbar that
         // the app's own controls draw without.
-        WindowGroup("Плеер", id: PlayerStyle.system.windowID, for: PlaybackRequest.self) { $request in
-            if let request {
-                SystemPlayerView(request: request)
-                    .environment(AuthSession.shared)
-                    .ecoStill()
-                    .preferredColorScheme(.dark)
-            }
+        WindowGroup("Плеер", id: PlayerStyle.system.windowID, for: PlayerStyle.self) { _ in
+            PlayerWindow(style: .system)
         }
         .defaultSize(width: 1280, height: 760)
         .restorationBehavior(.disabled)
@@ -109,6 +99,7 @@ struct RezkaApp: App {
 struct RootView: View {
     @Environment(AuthSession.self) private var auth
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         Group {
@@ -119,8 +110,8 @@ struct RootView: View {
             }
         }
         .onAppear {
-            // The player picked in Settings, read for every video: a change needs no relaunch.
-            PlayerPresenter.open = { openWindow(id: PlayerStyle.current.windowID, value: $0) }
+            PlayerPresenter.shared.openWindow = { openWindow(id: $0.windowID, value: $0) }
+            PlayerPresenter.shared.closeWindow = { dismissWindow(id: $0.windowID) }
         }
         .task {
             AchievementTracker.shared.start()
@@ -164,16 +155,6 @@ struct RootView: View {
         if await Updater.shared.checkInBackground() {
             openWindow(id: "update")
         }
-    }
-}
-
-/// Opens the player window. Details screens call it through `DetailsModel.play`.
-@MainActor
-enum PlayerPresenter {
-    static var open: ((PlaybackRequest) -> Void)?
-
-    static func present(_ request: PlaybackRequest) {
-        open?(request)
     }
 }
 

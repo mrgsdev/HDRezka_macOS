@@ -4,7 +4,7 @@ import Foundation
 /// or the system's, as QuickTime has them. Both play through the same controller, so progress, the
 /// dub, the Playback menu and Now Playing work alike. A change applies to the next video; a window
 /// already open stays as it is.
-enum PlayerStyle: String, CaseIterable, Identifiable {
+enum PlayerStyle: String, Codable, CaseIterable, Identifiable {
     case custom
     case system
 

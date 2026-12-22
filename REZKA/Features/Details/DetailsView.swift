@@ -373,7 +373,7 @@ struct DetailsView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     Button {
-                        model.play(from: 0)
+                        model.play(from: 0, startingOver: true)
                     } label: {
                         Label("Сначала", systemImage: "backward.end.fill")
                     }
@@ -751,7 +751,7 @@ extension DetailsView {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     Button {
-                        model.play(from: 0)
+                        model.play(from: 0, startingOver: true)
                     } label: {
                         Label("Сначала", systemImage: "backward.end.fill")
                     }

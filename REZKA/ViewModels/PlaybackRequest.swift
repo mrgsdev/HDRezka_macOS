@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the player window plays. Codable so the window can be opened and restored with it.
-struct PlaybackRequest: Codable, Hashable {
+/// What the player plays.
+struct PlaybackRequest {
     let postId: String
     let title: String
     let posterURL: URL?
@@ -12,9 +12,12 @@ struct PlaybackRequest: Codable, Hashable {
     var seasons: [Season]
     var seasonId: String?
     var episodeId: String?
-    /// nil resumes from the saved position, 0 starts over.
+    /// nil resumes from the saved position.
     var startPosition: Double?
-    /// For «Итоги»; optional so windows saved before them still restore.
+    /// «Сначала»: from `startPosition` even when it plays already. Otherwise the player only comes
+    /// forward then, wherever it is by now.
+    var startsOver = false
+    /// For «Итоги».
     var genres: [String]?
     var kind: MediaKind?
     var path: String?

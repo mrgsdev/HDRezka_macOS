@@ -15,11 +15,29 @@ final class PlayerSession {
     /// bars: the system player's scale button. Kept for the window, as there.
     var fillsWindow = false
     /// Set by the video view once it is in a window.
-    @ObservationIgnored weak var window: NSWindow?
+    @ObservationIgnored weak var window: NSWindow? {
+        // «+» in a tab bar would open a second window of the same video. A bar shown once comes back with
+        // every window, so it goes first.
+        didSet {
+            guard let window, window.tabbingMode != .disallowed else { return }
+            if window.tabGroup?.isTabBarVisible == true { window.toggleTabBar(nil) }
+            window.tabbingMode = .disallowed
+        }
+    }
 
     init(request: PlaybackRequest) {
         controller = PlayerController(request: request)
         chrome.isPlaying = { [weak controller] in controller?.isPlaying ?? false }
+    }
+
+    /// Ends it for good: the window closed, or another title takes its place there.
+    func close() {
+        // Nothing of it may close the window any more, or stay over the next title.
+        controller.onClose = nil
+        controller.errorMessage = nil
+        chrome.stop()
+        pictureInPicture.stop()
+        controller.finish()
     }
 
     func toggleFullScreen() {

@@ -14,8 +14,6 @@ final class PlayerController {
     static let speedOptions: [Float] = [0.5, 1, 1.25, 1.5, 1.75, 2]
 
     private(set) var request: PlaybackRequest
-    /// The dub the window was opened with, to tell the title's page when another one was picked here.
-    @ObservationIgnored private let openedWith: Translator
     let player = AVPlayer()
     private(set) var stream: StreamInfo?
     private(set) var quality: StreamQuality?
@@ -180,7 +178,6 @@ final class PlayerController {
 
     init(request: PlaybackRequest) {
         self.request = request
-        openedWith = request.translator
         let defaults = UserDefaults.standard
         volume = defaults.object(forKey: Self.volumeKey) as? Float ?? 1
         isMuted = defaults.bool(forKey: Self.mutedKey)
@@ -473,6 +470,16 @@ final class PlayerController {
             wantsToPlay = false
             player.pause()
         }
+    }
+
+    /// Whether this is what is asked for already, by the dub and the episode it has come to by now. Not
+    /// when it is to start over, or didn't start. «Смотреть» isn't starting over: the page has it for a
+    /// film just begun or nearly over, too.
+    func plays(_ request: PlaybackRequest) -> Bool {
+        !request.startsOver && errorMessage == nil && !isTornDown
+            && request.postId == self.request.postId
+            && request.translator.id == self.request.translator.id
+            && request.seasonId == self.request.seasonId && request.episodeId == self.request.episodeId
     }
 
     func setPlaying(_ playing: Bool) {
@@ -1267,6 +1274,8 @@ final class PlayerController {
                 self.play(quality, at: position, autoplay: autoplay)
                 self.showSubtitles(of: stream)
                 self.updateNowPlaying()
+                // At once, not as the player closes: until then «Продолжить» would ask for the old one.
+                NotificationCenter.default.post(name: .dubChangedInPlayer, object: nil, userInfo: ["postId": request.postId, "translatorId": translator.id])
             } catch where error.isCancellation {
             } catch {
                 guard let self else { return }
@@ -1290,9 +1299,8 @@ final class PlayerController {
     // MARK: Now Playing
 
     /// Tells the system what plays, for Control Center and the media keys, as the system player did.
-    /// It counts the seconds on from the rate itself, so this is needed only when something changes,
-    /// or when this window takes over again from another player window that closed.
-    func updateNowPlaying() {
+    /// It counts the seconds on from the rate itself, so this is needed only when something changes.
+    private func updateNowPlaying() {
         guard !isTornDown else { return }
         lastNowPlayingUpdate = Date()
         nowPlaying.update(
@@ -1314,9 +1322,6 @@ final class PlayerController {
         recordProgress(force: true)
         // Once the final position reaches the site, let "continue watching" refresh.
         let save = remoteSaveTask
-        if request.translator != openedWith {
-            NotificationCenter.default.post(name: .dubChangedInPlayer, object: nil, userInfo: ["postId": request.postId, "translatorId": request.translator.id])
-        }
         Task {
             await save?.value
             NotificationCenter.default.post(name: .watchHistoryChanged, object: nil)
