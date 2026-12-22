@@ -25,6 +25,9 @@ final class PlayerController {
     private(set) var isLookingForSubtitles = false
     private(set) var subtitle: SubtitleTrack?
     private(set) var subtitleText: String?
+    /// At the top of the picture at the same time as the first, in another language: to learn it.
+    private(set) var secondSubtitle: SubtitleTrack?
+    private(set) var secondSubtitleText: String?
     /// The tracks as they were when a menu opened; nil while none is open.
     private var heldSubtitleTracks: [SubtitleTrack]?
     private(set) var isLoading = true
@@ -112,6 +115,8 @@ final class PlayerController {
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var subtitleTask: Task<Void, Never>?
+    @ObservationIgnored private var secondSubtitleTask: Task<Void, Never>?
+    @ObservationIgnored private var secondCues: [SubtitleCue] = []
     @ObservationIgnored private var moreSubtitlesTask: Task<Void, Never>?
     /// What the site has with each dub for this episode, kept so that changing dubs asks for nothing twice.
     @ObservationIgnored private var subtitlesByDub: [Translator: [SubtitleTrack]] = [:]
@@ -126,8 +131,9 @@ final class PlayerController {
     @ObservationIgnored private var dubByFile: [URL: Translator] = [:]
     /// Subtitle files of this episode, read or on their way.
     @ObservationIgnored private var cuesByFile: [URL: Task<[SubtitleCue]?, Never>] = [:]
-    /// The track last picked, by `id`. Remembered for the next title too.
+    /// The tracks last picked, by `id`. Remembered for the next title too.
     @ObservationIgnored private var subtitleChoice = SubtitlePreference.current
+    @ObservationIgnored private var secondSubtitleChoice = SubtitlePreference.second
     @ObservationIgnored private var remoteSaveTask: Task<Void, Never>?
     @ObservationIgnored private var translatorTask: Task<Void, Never>?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -295,6 +301,7 @@ final class PlayerController {
         resetRecovery()
         // A track of the last episode still on its way is not this one's.
         subtitleTask?.cancel()
+        secondSubtitleTask?.cancel()
         moreSubtitlesTask?.cancel()
         isLookingForSubtitles = false
         subtitleTracks = []
@@ -305,6 +312,8 @@ final class PlayerController {
         dubByFile = [:]
         cues = []
         subtitleText = nil
+        secondCues = []
+        secondSubtitleText = nil
 
         loadTask = Task { [weak self] in
             guard let self else { return }
@@ -816,7 +825,7 @@ final class PlayerController {
         return await reading.value
     }
 
-    /// The track chosen last. The full one missing, the forced one in its language. The
+    /// The tracks chosen last. The full one missing, the forced one in its language. The
     /// forced one missing, what this dub itself has in the language; with the original that is the whole
     /// text, so only once no dub turned out to have a forced one.
     private func restoreSubtitles() {
@@ -832,8 +841,22 @@ final class PlayerController {
             selectSubtitle(track, remember: false)
         }
 
+        let second = secondSubtitleChoice.flatMap { choice in secondSubtitleTracks.first { $0.id == choice } }
+        if let second, second == secondSubtitle, !secondCues.isEmpty || unreadFiles.contains(second.url) {
+            // It stays as it is.
+        } else {
+            selectSecondSubtitle(second, remember: false)
+        }
         // Another dub may have a shift of its own.
         refreshSubtitleText()
+    }
+
+    /// What can go at the top: the languages the first one isn't in. Forced lines would only repeat it.
+    var secondSubtitleTracks: [SubtitleTrack] { secondSubtitleTracks(in: subtitleTracks) }
+
+    /// The same of a list held still while it is on screen.
+    func secondSubtitleTracks(in tracks: [SubtitleTrack]) -> [SubtitleTrack] {
+        tracks.filter { !$0.isForced && $0.label != subtitle?.label }
     }
 
     /// The tracks as a menu lists them: held still while one is open, as its items would move from under
@@ -852,7 +875,30 @@ final class PlayerController {
         subtitleTracks.first { $0.id == track.id } ?? subtitleTracks.first { $0.url == track.url }
     }
 
+    func selectSecondSubtitle(_ picked: SubtitleTrack?, remember: Bool = true) {
+        let track = remember ? picked.flatMap(listed) : picked
+        secondSubtitle = track
+        secondCues = []
+        secondSubtitleText = nil
+        if remember {
+            secondSubtitleChoice = (track ?? picked)?.id
+            SubtitlePreference.second = secondSubtitleChoice
+        }
+
+        secondSubtitleTask?.cancel()
+        guard let track else { return }
+        secondSubtitleTask = Task { [weak self] in
+            let cues = await self?.readCues(from: track.url)
+            guard let self, !Task.isCancelled, secondSubtitle == track else { return }
+            // Another dub may have the language too.
+            guard let cues else { return updateSubtitleTracks() }
+            secondCues = cues
+            refreshSubtitleText()
+        }
+    }
+
     func selectSubtitle(_ picked: SubtitleTrack?, remember: Bool = true) {
+        let previous = subtitle
         let track = remember ? picked.flatMap(listed) : picked
         subtitle = track
         cues = []
@@ -860,6 +906,10 @@ final class PlayerController {
         if remember {
             subtitleChoice = (track ?? picked)?.id
             SubtitlePreference.current = subtitleChoice
+        }
+        // The language at the top chosen for the bottom: the two change places.
+        if remember, let track, track.label == secondSubtitle?.label {
+            selectSecondSubtitle(secondSubtitleTracks.first { $0.label == previous?.label })
         }
 
         subtitleTask?.cancel()
@@ -881,12 +931,14 @@ final class PlayerController {
     private func showLines(at time: Double) {
         let text = WebVTT.text(at: time - shift(of: subtitle), in: cues)
         if text != subtitleText { subtitleText = text }
+        let second = WebVTT.text(at: time - shift(of: secondSubtitle), in: secondCues)
+        if second != secondSubtitleText { secondSubtitleText = second }
     }
 
-    /// Seconds the subtitles come later than their file says, below zero earlier.
-    var subtitleShift: Double { shift(of: subtitle) }
+    /// Seconds the subtitles come later than their file says, below zero earlier; of the two, the lower's.
+    var subtitleShift: Double { shift(of: subtitle ?? secondSubtitle) }
 
-    var canShiftSubtitles: Bool { subtitle != nil }
+    var canShiftSubtitles: Bool { subtitle != nil || secondSubtitle != nil }
 
     private func shift(of track: SubtitleTrack?) -> Double {
         track.map { SubtitleLook.shared.shift(for: shiftKey(of: $0)) } ?? 0
@@ -907,9 +959,11 @@ final class PlayerController {
         changeSubtitleShift(showsNotice: showsNotice) { _ in 0 }
     }
 
+    /// Both languages move together; from two dubs, each by its own.
     private func changeSubtitleShift(showsNotice: Bool, _ change: (Double) -> Double) {
-        guard let key = subtitle.map(shiftKey) else { return }
-        SubtitleLook.shared.setShift(change(SubtitleLook.shared.shift(for: key)), for: key)
+        let keys = Set([subtitle, secondSubtitle].compactMap { $0.map(shiftKey) })
+        guard !keys.isEmpty else { return }
+        for key in keys { SubtitleLook.shared.setShift(change(SubtitleLook.shared.shift(for: key)), for: key) }
         refreshSubtitleText()
         guard showsNotice else { return }
         show(notice: SubtitleLook.shiftText(subtitleShift).map { String(localized: "Субтитры \($0)") } ?? String(localized: "Субтитры без сдвига"))
@@ -1269,6 +1323,7 @@ final class PlayerController {
         }
         loadTask?.cancel()
         subtitleTask?.cancel()
+        secondSubtitleTask?.cancel()
         moreSubtitlesTask?.cancel()
         translatorTask?.cancel()
         noticeTask?.cancel()

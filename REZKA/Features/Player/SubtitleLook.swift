@@ -133,8 +133,8 @@ struct SubtitleText: View {
     }
 }
 
-/// «Размер», «Фон» and «Сдвиг» at the end of a menu of subtitles: in the menu bar and in the system
-/// player's toolbar.
+/// The second language and «Размер», «Фон» and «Сдвиг» at the end of a menu of subtitles: in the menu
+/// bar and in the system player's toolbar.
 struct SubtitleLookMenus: View {
     let controller: PlayerController?
     /// Only the menu bar's items answer the keys, or each press would count twice.
@@ -143,6 +143,20 @@ struct SubtitleLookMenus: View {
     private let look = SubtitleLook.shared
 
     var body: some View {
+        let second = controller.map { $0.secondSubtitleTracks(in: $0.menuSubtitleTracks) } ?? []
+        Menu("Вторые субтитры, сверху") {
+            Toggle("Выключены", isOn: Binding(
+                get: { controller?.secondSubtitle == nil },
+                set: { _ in controller?.selectSecondSubtitle(nil) }
+            ))
+            ForEach(second) { track in
+                Toggle(track.title, isOn: Binding(
+                    get: { controller?.secondSubtitle == track },
+                    set: { _ in controller?.selectSecondSubtitle(track) }
+                ))
+            }
+        }
+        .disabled(second.isEmpty)
         Menu("Размер") {
             ForEach(SubtitleLook.Size.allCases) { size in
                 Toggle(size.title, isOn: Binding(get: { look.size == size }, set: { _ in look.size = size }))

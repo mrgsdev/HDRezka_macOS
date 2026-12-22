@@ -32,6 +32,7 @@ extension PlayerPanel {
         switch self {
         case .audio: "Озвучка и субтитры"
         case .subtitles: "Вид субтитров"
+        case .secondSubtitles: "Вторые субтитры, сверху"
         case .settings: "Качество и скорость"
         }
     }
@@ -43,6 +44,8 @@ extension PlayerPanel {
             [dubs(controller), subtitles(controller, chrome)]
         case .subtitles:
             [subtitleSizes(), subtitleBackdrops(), subtitleShift(controller)]
+        case .secondSubtitles:
+            [secondSubtitles(controller, chrome)]
         case .settings:
             [qualities(controller), speeds(controller)]
         }
@@ -92,7 +95,30 @@ extension PlayerPanel {
         let look = PanelOption(id: "sub-look", title: String(localized: "Вид и сдвиг…"), symbol: "textformat.size") {
             chrome.open(.subtitles, for: controller, fromKeyboard: chrome.highlightFromKeyboard)
         }
-        return PanelColumn(id: "subtitles", title: "Субтитры", options: [off] + options + looking + [look])
+        // Only with a second language to put there.
+        let second = controller.secondSubtitleTracks(in: tracks).isEmpty ? [] : [
+            PanelOption(
+                id: "sub-second",
+                title: controller.secondSubtitle.map { String(localized: "Сверху: \($0.label)") } ?? String(localized: "Вторые, сверху…"),
+                symbol: "rectangle.topthird.inset.filled"
+            ) {
+                chrome.open(.secondSubtitles, for: controller, fromKeyboard: chrome.highlightFromKeyboard)
+            },
+        ]
+        return PanelColumn(id: "subtitles", title: "Субтитры", options: [off] + options + looking + second + [look])
+    }
+
+    @MainActor
+    private func secondSubtitles(_ controller: PlayerController, _ chrome: PlayerChrome) -> PanelColumn {
+        let off = PanelOption(id: "sub-second-off", title: String(localized: "Выключены"), isSelected: controller.secondSubtitle == nil) {
+            controller.selectSecondSubtitle(nil)
+        }
+        let options = controller.secondSubtitleTracks(in: chrome.subtitles.tracks).map { track in
+            PanelOption(id: "sub-second-\(track.id)", title: track.title, isSelected: track == controller.secondSubtitle) {
+                controller.selectSecondSubtitle(track)
+            }
+        }
+        return PanelColumn(id: "second-subtitles", title: "Вторые субтитры, сверху", options: [off] + options)
     }
 
     @MainActor

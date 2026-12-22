@@ -71,6 +71,15 @@ struct SystemPlayerView: View {
                     .allowsHitTesting(false)
             }
 
+            if let text = controller.secondSubtitleText {
+                SubtitleText(text: text, fontSize: SubtitleText.fontSize(inWidth: width))
+                    .padding(.horizontal, 80)
+                    // Under the toolbar, and under a notice that comes below it.
+                    .padding(.top, controller.notice != nil ? 112 : 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+            }
+
             if controller.isLoading || controller.isBuffering || controller.isRecovering {
                 LoadingBadge(kind: controller.isLoading ? .starting : controller.isRecovering ? .recovering : .buffering)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

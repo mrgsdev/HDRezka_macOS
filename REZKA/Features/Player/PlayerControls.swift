@@ -149,14 +149,14 @@ struct PlayerBottomBar: View {
             }
             if controller.translators.count > 1 || !controller.subtitleTracks.isEmpty {
                 Button { onTogglePanel(.audio) } label: {
-                    Image(systemName: controller.subtitle == nil ? "captions.bubble" : "captions.bubble.fill")
+                    Image(systemName: controller.subtitle == nil && controller.secondSubtitle == nil ? "captions.bubble" : "captions.bubble.fill")
                         .font(.system(size: 17, weight: .semibold))
                 }
-                .buttonStyle(PlayerIconButtonStyle(look: look, isOn: [.audio, .subtitles].contains(chrome.panel)))
+                .buttonStyle(PlayerIconButtonStyle(look: look, isOn: [.audio, .subtitles, .secondSubtitles].contains(chrome.panel)))
                 .focused(focus, equals: .audio)
                 .help("Озвучка и субтитры")
                 .accessibilityLabel("Озвучка и субтитры")
-                .accessibilityValue(Text(verbatim: [controller.request.translator.name, controller.subtitle?.title].compactMap { $0 }.joined(separator: ", ")))
+                .accessibilityValue(Text(verbatim: [controller.request.translator.name, controller.subtitle?.title, controller.secondSubtitle?.title].compactMap { $0 }.joined(separator: ", ")))
             }
             Button { onTogglePanel(.settings) } label: {
                 Image(systemName: "gearshape")

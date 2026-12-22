@@ -259,6 +259,14 @@ struct PlayerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
             }
+            if let text = controller.secondSubtitleText {
+                SubtitleText(text: text, fontSize: SubtitleText.fontSize(inWidth: size.width))
+                    .padding(.horizontal, 80)
+                    // Under the title while it shows, and under a notice that comes below it.
+                    .padding(.top, controller.notice != nil ? 112 : chrome.isVisible ? 60 : 28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+            }
         }
     }
 

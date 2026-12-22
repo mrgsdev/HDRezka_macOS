@@ -113,4 +113,12 @@ enum SubtitlePreference {
         get { UserDefaults.standard.string(forKey: key) }
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
+
+    private static let secondKey = "preferredSecondSubtitle"
+
+    /// `id` of the track last chosen to go at the top, over the first; nil when there is none.
+    static var second: String? {
+        get { UserDefaults.standard.string(forKey: secondKey) }
+        set { UserDefaults.standard.set(newValue, forKey: secondKey) }
+    }
 }

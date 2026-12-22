@@ -9238,6 +9238,36 @@
         }
       }
     },
+    "Вторые субтитры, сверху": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second subtitles, on top"
+          }
+        }
+      }
+    },
+    "Вторые, сверху…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second, on top…"
+          }
+        }
+      }
+    },
+    "Сверху: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On top: %@"
+          }
+        }
+      }
+    },
     "Ищу в других озвучках…": {
       "localizations": {
         "en": {

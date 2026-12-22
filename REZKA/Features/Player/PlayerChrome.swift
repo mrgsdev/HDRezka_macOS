@@ -37,6 +37,8 @@ enum PlayerPanel: Equatable {
     case audio
     /// «Размер | Фон | Сдвиг» of the subtitles, from the last row of the panel above.
     case subtitles
+    /// The language that goes at the top at the same time, from a row of the first panel too.
+    case secondSubtitles
     /// «Качество | Скорость».
     case settings
 }
