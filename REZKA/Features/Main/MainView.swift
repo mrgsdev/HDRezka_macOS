@@ -11,8 +11,6 @@ struct MainView: View {
     @State private var roulette = RouletteModel()
     @State private var paths: [SidebarItem: NavigationPath] = [:]
     @AppStorage("onboardingSeen") private var onboardingSeen = false
-    @AppStorage("subtitlesPageSeen") private var subtitlesPageSeen = false
-    @State private var showsNews = false
 
     var body: some View {
         @Bindable var router = router
@@ -89,14 +87,15 @@ struct MainView: View {
             bookmarks.changedElsewhere()
         }
         .sheet(isPresented: $router.showsOnboarding) { OnboardingView().ecoStill() }
-        .sheet(isPresented: $showsNews) { OnboardingView(isNews: true).ecoStill() }
+        .sheet(item: $router.news) { OnboardingView(news: $0).ecoStill() }
         .sheet(isPresented: $router.showsSidebarEditor) { SidebarEditor().ecoStill() }
         .onAppear {
             if !onboardingSeen {
+                router.news = nil
                 router.showsOnboarding = true
-            } else if !subtitlesPageSeen, !router.showsOnboarding, !router.showsSidebarEditor {
+            } else if router.news == nil, !router.showsOnboarding, !router.showsSidebarEditor {
                 // One of those asked for from the menu bar opened this window: the news waits for the next time.
-                showsNews = true
+                router.news = WhatsNew.unseen
             }
             // Hidden in Settings while this window was closed; a title from the widget still opens on Home.
             if router.pendingTitle == nil, let item = router.selection, layout.isHidden(item) {
@@ -105,8 +104,9 @@ struct MainView: View {
             openPendingTitle()
         }
         .onChange(of: router.pendingTitle) { openPendingTitle() }
-        // The tour asked for from Help over the news has the same page: the news doesn't come back after it.
-        .onChange(of: router.showsOnboarding) { if router.showsOnboarding { showsNews = false } }
+        // The tour and the news, asked for from Help one over the other: the last one stays.
+        .onChange(of: router.showsOnboarding) { if router.showsOnboarding { router.news = nil } }
+        .onChange(of: router.news?.id) { if router.news != nil { router.showsOnboarding = false } }
         // The open section was just hidden: the sidebar's first item takes its place.
         .onChange(of: layout.hidden) { old, new in
             guard let item = router.selection, new.contains(item), !old.contains(item) else { return }

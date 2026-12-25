@@ -15,6 +15,8 @@ final class Router {
     var selection: SidebarItem?
     /// The tour of the app: once after signing in, then from Help.
     var showsOnboarding = false
+    /// «Что нового»: once after an update, then from Help.
+    var news: WhatsNew?
     /// The sheet for ordering and hiding the sidebar's items.
     var showsSidebarEditor = false
     /// Bumped by ⌘F so the search field takes focus even when search is already open.

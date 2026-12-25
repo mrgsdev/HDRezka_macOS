@@ -17,10 +17,14 @@ struct OnboardingView: View {
         }
 
         let id: Int
+        /// The version it came with, for the pages of «Что нового».
+        var version: String?
         let art: Art
         let title: String
         let subtitle: String
         let features: [Feature]
+        /// What was put right, listed under the features in «Что нового».
+        var fixes: [String] = []
         /// Short labels floating round the picture.
         let chips: [String]
         /// The last page: its subtitle is the developer's note, and the disclaimer stands in for features.
@@ -36,13 +40,12 @@ struct OnboardingView: View {
         String(localized: "Используйте программу на свой страх и риск и соблюдайте законы своей страны."),
     ]
 
-    /// For those who took the tour before it told about subtitles: that page alone, once.
-    var isNews = false
+    /// The pages of «Что нового» instead of the tour.
+    var news: WhatsNew?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
     @AppStorage("onboardingSeen") private var isSeen = false
-    @AppStorage("subtitlesPageSeen") private var isNewsSeen = false
     @State private var index = 0
     @State private var isForward = true
     @State private var isFloating = false
@@ -165,8 +168,8 @@ struct OnboardingView: View {
              isFarewell: true),
     ]
 
-    /// Came into the tour later than the rest; see `isNews`.
-    private static let subtitles = Page(id: 4, art: .symbol("captions.bubble.fill"),
+    /// Came into the tour later than the rest, so it is in «Что нового» too.
+    static let subtitles = Page(id: 4, version: "2.1", art: .symbol("captions.bubble.fill"),
         title: String(localized: "Субтитры"),
         subtitle: String(localized: "Слушайте на одном языке, читайте на другом."),
         features: [
@@ -183,7 +186,8 @@ struct OnboardingView: View {
         ],
         chips: ["Русский", "English", String(localized: "Размер"), "⌥⌘→"])
 
-    private var pages: [Page] { isNews ? [Self.subtitles] : Self.pages }
+    private var isNews: Bool { news != nil }
+    private var pages: [Page] { news?.pages ?? Self.pages }
     private var page: Page { pages[index] }
     private var isLast: Bool { index == pages.count - 1 }
 
@@ -201,9 +205,9 @@ struct OnboardingView: View {
             .frame(height: 28)
             .padding(.horizontal, 20)
             .padding(.top, 14)
-            // Esc closes the one page too, which has nothing to skip.
+            // Esc closes the last page of the news too, which has nothing to skip.
             .background {
-                if isNews {
+                if isNews, isLast {
                     Button("Закрыть", action: finish)
                         .keyboardShortcut(.cancelAction)
                         .opacity(0)
@@ -234,6 +238,8 @@ struct OnboardingView: View {
             }
         }
         .onAppear {
+            // Once is once, even if the app is quit with the news still open.
+            if isNews { WhatsNew.markSeen() }
             // The labels float round the picture, except in «Эко» and «Минимум».
             guard !DesignVersion.isStill else { return }
             withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { isFloating = true }
@@ -248,8 +254,8 @@ struct OnboardingView: View {
                 .frame(width: 320, height: 400)
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
-                    if isNews {
-                        Text("Что нового")
+                    if isNews, let version = page.version {
+                        Text("Что нового в версии \(version)")
                             .font(.headline)
                             .foregroundStyle(Brand.rose)
                     }
@@ -266,6 +272,7 @@ struct OnboardingView: View {
                     farewell(page)
                 } else {
                     features(page)
+                    if isNews, !page.fixes.isEmpty { fixes(page) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -289,6 +296,24 @@ struct OnboardingView: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func fixes(_ page: Page) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Исправлено")
+                .font(.headline)
+            ForEach(page.fixes, id: \.self) { fix in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(DesignVersion.isText ? Color.secondary : .green)
+                        .accessibilityHidden(true)
+                    Text(fix)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -417,14 +442,18 @@ struct OnboardingView: View {
         HStack(spacing: 12) {
             if pages.count > 1 {
                 HStack(spacing: 6) {
-                    ForEach(pages) { item in
+                    ForEach(pages.indices, id: \.self) { item in
                         Capsule()
-                            .fill(item.id == index ? AnyShapeStyle(Brand.roseGradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
-                            .frame(width: item.id == index ? 22 : 8, height: 8)
-                            .onTapGesture { go(to: item.id) }
+                            .fill(item == index ? AnyShapeStyle(Brand.roseGradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
+                            .frame(width: item == index ? 22 : 8, height: 8)
+                            .onTapGesture { go(to: item) }
                     }
                 }
                 .animation(Motion.hover, value: index)
+            } else if isNews {
+                Text("Открыть снова: Справка → Что нового")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             Spacer()
             if DesignVersion.isClassicLayout {
@@ -432,7 +461,7 @@ struct OnboardingView: View {
                     Button("Назад") { go(to: index - 1) }
                         .controlSize(.large)
                 }
-                Button(isNews ? "Понятно" : isLast ? "Начать" : "Далее") {
+                Button(isLast ? isNews ? "Понятно" : "Начать" : "Далее") {
                     if isLast { finish() } else { go(to: index + 1) }
                 }
                 .buttonStyle(.borderedProminent)
@@ -444,7 +473,7 @@ struct OnboardingView: View {
                         .buttonStyle(GlassButtonStyle())
                         .transition(.opacity)
                 }
-                Button(isNews ? "Понятно" : isLast ? "Начать" : "Далее") {
+                Button(isLast ? isNews ? "Понятно" : "Начать" : "Далее") {
                     if isLast { finish() } else { go(to: index + 1) }
                 }
                 .buttonStyle(PrimaryButtonStyle())
@@ -461,8 +490,10 @@ struct OnboardingView: View {
     }
 
     private func finish() {
-        isSeen = true
-        isNewsSeen = true
+        if !isNews {
+            isSeen = true
+            WhatsNew.markSeen()
+        }
         dismiss()
     }
 }

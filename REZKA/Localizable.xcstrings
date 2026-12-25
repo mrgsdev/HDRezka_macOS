@@ -6646,6 +6646,116 @@
         }
       }
     },
+    "Что нового в версии %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's New in Version %@"
+          }
+        }
+      }
+    },
+    "Исправлено": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed"
+          }
+        }
+      }
+    },
+    "Открыть снова: Справка → Что нового": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open again: Help → What's New"
+          }
+        }
+      }
+    },
+    "Формат видео на выбор": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the Video Format"
+          }
+        }
+      }
+    },
+    "MP4 или HLS, если видео плохо грузится.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MP4 or HLS, if a video loads badly."
+          }
+        }
+      }
+    },
+    "HLS загружается частями": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HLS loads in pieces"
+          }
+        }
+      }
+    },
+    "Не одним большим файлом, как MP4. Картинка та же. Включается в Настройках, на вкладке «Плеер».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not as one big file, like MP4. The picture is the same. Turn it on in Settings, on the Player tab."
+          }
+        }
+      }
+    },
+    "Сам вернётся к MP4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goes back to MP4 by itself"
+          }
+        }
+      }
+    },
+    "Если HLS не откроется или зависнет, видео продолжится в MP4 с того же места.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If HLS doesn’t open or gets stuck, the video goes on in MP4 from the same place."
+          }
+        }
+      }
+    },
+    "Если видео не запустилось, «Закрыть» закрывает и окно плеера. Раньше оно оставалось пустым.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If a video didn’t start, Close now closes the player window too. It used to stay there, empty."
+          }
+        }
+      }
+    },
+    "Если сменить качество, пока видео загружается, оно продолжится с вашего места, а не начнётся сначала.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you change the quality while a video is loading, it goes on from your place instead of starting over."
+          }
+        }
+      }
+    },
     "Что посмотреть?": {
       "localizations": {
         "en": {

@@ -179,6 +179,10 @@ struct AppCommands: Commands {
                 showMainWindow()
                 Router.shared.showsOnboarding = true
             }
+            Button("Что нового") {
+                showMainWindow()
+                Router.shared.news = .all
+            }
             Button("Горячие клавиши") { openWindow(id: "shortcuts") }
                 .keyboardShortcut("/")
             Button("Написать в Telegram…") { AuthorContact.open() }
