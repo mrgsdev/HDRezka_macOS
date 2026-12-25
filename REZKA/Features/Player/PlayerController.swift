@@ -14,7 +14,7 @@ final class PlayerController {
     static let speedOptions: [Float] = [0.5, 1, 1.25, 1.5, 1.75, 2]
 
     private(set) var request: PlaybackRequest
-    let player = AVPlayer()
+    let player: AVPlayer = JumpNotingPlayer()
     private(set) var stream: StreamInfo?
     private(set) var quality: StreamQuality?
     /// The dub's own tracks and, as they are found, those of the title's other dubs.
@@ -100,9 +100,11 @@ final class PlayerController {
     @ObservationIgnored private var cues: [SubtitleCue] = []
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
+    @ObservationIgnored private var brokenObserver: NSObjectProtocol?
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var loadedObservation: NSKeyValueObservation?
     @ObservationIgnored private var sizeObservation: NSKeyValueObservation?
+    @ObservationIgnored private var lengthObservation: NSKeyValueObservation?
     @ObservationIgnored private var waitingObservation: NSKeyValueObservation?
     @ObservationIgnored private var speedObservation: NSKeyValueObservation?
     @ObservationIgnored private var airPlayObservation: NSKeyValueObservation?
@@ -141,15 +143,30 @@ final class PlayerController {
     @ObservationIgnored private var pendingSeek: Double?
     /// Where the episode being looked up is to start; nil resumes from its saved place.
     @ObservationIgnored private var loadingStart: Double?
-    @ObservationIgnored private var usingFallback = false
+    /// Which of the quality's links plays; see `StreamQuality.sources`.
+    @ObservationIgnored private var sourceIndex = 0
+    /// «Формат видео» as it was when this video started: its other links and reloads keep to it.
+    @ObservationIgnored private var format = VideoFormat.current
+    /// Goes from HLS to the plain file when it has to; see `watchWaiting` and `leaveHLS`.
+    @ObservationIgnored private var waitTask: Task<Void, Never>?
+    /// HLS can't go on, and the plain file is yet to take over.
+    @ObservationIgnored private var isLeavingHLS = false
+    /// The most that a video in HLS has said it lasts; see `lengthChanged`.
+    @ObservationIgnored private var fullLength: Double = 0
+    private var playsHLS: Bool { format == .hls && sourceIndex == 0 && quality?.hlsURL != nil }
     /// The viewer wants it playing, as opposed to paused: a second server taking over goes by this, as
     /// the video that failed plays nothing either way.
     @ObservationIgnored private var wantsToPlay = true
+    @ObservationIgnored private var rateObserver: NSObjectProtocol?
     @ObservationIgnored private var lastLocalSave = Date.distantPast
     @ObservationIgnored private var lastRemoteSave = Date()
     @ObservationIgnored private var isStarted = false
     /// Where a jump in flight is headed, so quick presses add up instead of starting from the old time.
-    @ObservationIgnored private var seekTarget: Double?
+    @ObservationIgnored private var seekTarget: Double? {
+        didSet { if seekTarget != nil { playedTo = nil } }
+    }
+    /// How far the video has come by playing, with no jump since; see `startsOver`.
+    @ObservationIgnored private var playedTo: Double?
     @ObservationIgnored private var seekHintTask: Task<Void, Never>?
     @ObservationIgnored private var isTornDown = false
     /// Keeps the Mac and its screen from going to sleep while a video plays; nil while paused.
@@ -198,6 +215,27 @@ final class PlayerController {
         waitingObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.timeControlChanged() }
+            }
+        }
+        // The system player's own buttons and picture in picture pause and play straight on the player.
+        // Stopping by itself, for want of video, is no wish of the viewer's.
+        rateObserver = NotificationCenter.default.addObserver(forName: AVPlayer.rateDidChangeNotification, object: player, queue: .main) { [weak self] note in
+            guard note.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason == .setRateCalled else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.wantsToPlay = self.player.rate != 0
+            }
+        }
+        // So does the system player's timeline: its jumps count as the controls' own.
+        (player as? JumpNotingPlayer)?.onJump = { [weak self] target, isOver in
+            guard let self, stream != nil, pendingSeek == nil, !isTornDown else { return }
+            if !isOver {
+                watchdog.reset()
+                seekTarget = target
+                position = target
+            } else if seekTarget == target {
+                seekTarget = nil
+                updateNowPlaying()
             }
         }
         // Should anything set the speed straight on the player, the controls follow.
@@ -287,6 +325,8 @@ final class PlayerController {
 
     private func load(startAt: Double?) {
         loadTask?.cancel()
+        waitTask?.cancel()
+        isLeavingHLS = false
         loadingStart = startAt
         finishNoted = false
         isLoading = true
@@ -342,21 +382,148 @@ final class PlayerController {
 
     /// Starts `quality` at `position`. Paused, another quality or dub stays paused on its first
     /// frame there: only a new episode, a reload of a frozen picture and the start play by themselves.
-    private func play(_ quality: StreamQuality, at position: Double, fallback: Bool = false, autoplay: Bool = true) {
+    /// `source` is the link to go on with when the same video loads again; nil starts from the first,
+    /// in the format chosen in Settings by now.
+    private func play(_ quality: StreamQuality, at position: Double, source: Int? = nil, autoplay: Bool = true) {
+        waitTask?.cancel()
+        isLeavingHLS = false
         self.quality = quality
-        usingFallback = fallback
+        if source == nil { format = .current }
+        sourceIndex = source ?? 0
         wantsToPlay = autoplay
         pendingSeek = position > 1 ? position : nil
+        playedTo = nil
         self.position = position
         loadedRanges = []
 
-        let item = AVPlayerItem(url: fallback ? (quality.fallbackURL ?? quality.url) : quality.url)
+        let item = AVPlayerItem(url: quality.sources(format)[sourceIndex])
         loadedPercent = nil
         watchdog.attach(to: item)
         observe(item)
         player.replaceCurrentItem(with: item)
         player.defaultRate = speed
         if autoplay { player.play() }
+        watchWaiting()
+    }
+
+    /// A server may sit on a piece of HLS without an error: AVPlayer never asks for it again and waits
+    /// for good. After 20 seconds with nothing new loaded the plain file takes over from the same place.
+    /// Without a network HLS waits as the plain file does, and has 20 seconds more once it is back.
+    private func watchWaiting() {
+        guard !isLeavingHLS else { return }
+        waitTask?.cancel()
+        guard playsHLS, stream != nil, !isTornDown, player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
+        waitTask = Task { [weak self] in
+            while !Task.isCancelled {
+                // Not counting the time the Mac sleeps.
+                try? await Task.sleep(for: .seconds(20), clock: .suspending)
+                guard !Task.isCancelled else { return }
+                if await self?.playPlainFile(because: "HLS gave nothing for 20 s") != false { return }
+                repeat {
+                    try? await Task.sleep(for: .seconds(5))
+                    guard !Task.isCancelled else { return }
+                } while await self?.answeringSource() == nil
+            }
+        }
+    }
+
+    /// Pieces of HLS that the server refuses, AVPlayer leaves out without an error: the video only gets
+    /// shorter and soon "ends" in the middle, which would count it as watched and go on to the next
+    /// episode. The plain file takes over as soon as that begins.
+    private func lengthChanged(_ length: Double, of item: AVPlayerItem) {
+        guard item === player.currentItem, playsHLS, length.isFinite else { return }
+        fullLength = max(fullLength, length)
+        guard fullLength - length > 2 else { return }
+        leaveHLS(because: "HLS lost \(fullLength - length) s of the video")
+    }
+
+    /// A piece refused as forbidden or as asked for too often (401, 403, 429), AVPlayer neither leaves out
+    /// nor waits for: it plays the last one it has over and over, for good. Seen by the time going back
+    /// without a jump, from where nothing more has loaded.
+    private func startsOver(at time: Double) -> Bool {
+        guard playsHLS, let playedTo, time < playedTo - 1, let item = player.currentItem else { return false }
+        return !item.loadedTimeRanges.map(\.timeRangeValue).contains {
+            $0.start.seconds <= playedTo && $0.end.seconds > playedTo + 2
+        }
+    }
+
+    /// HLS can't go on. What it has loaded plays while a server with the plain file is looked for, which
+    /// takes a moment, or as long as there is no network.
+    private func leaveHLS(because reason: String) {
+        guard playsHLS, stream != nil, !isTornDown, !isLeavingHLS else { return }
+        isLeavingHLS = true
+        waitTask?.cancel()
+        waitTask = Task { [weak self] in
+            while !Task.isCancelled {
+                if await self?.playPlainFile(because: reason) != false { return }
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    /// Goes on with the plain file from the same place. False when no server answers.
+    private func playPlainFile(because reason: String) async -> Bool {
+        guard let source = await answeringSource() else { return false }
+        guard !Task.isCancelled, let quality else { return true }
+        Self.log.error("\(reason, privacy: .public); playing the plain file, source \(source)")
+        play(quality, at: position, source: source, autoplay: wantsToPlay)
+        return true
+    }
+
+    /// The first of the links behind HLS whose server answers. A refusal counts too, unless another link
+    /// may still give the video: it is for the player to deal with. Nil most likely means that there is
+    /// no network. The second link is asked when the first fails or says nothing for 5 seconds.
+    private func answeringSource() async -> Int? {
+        guard let quality else { return nil }
+        var links = Array(quality.sources(format).enumerated().dropFirst().reversed())
+        return await withTaskGroup(of: (index: Int, answer: LinkAnswer).self) { group in
+            var asked: Set<Int> = []
+            var refused: Int?
+            func askNext() {
+                guard let (index, url) = links.popLast() else { return }
+                asked.insert(index)
+                group.addTask { (index, await Self.ask(url)) }
+                guard !links.isEmpty else { return }
+                group.addTask {
+                    try? await Task.sleep(for: .seconds(5))
+                    return (index, .late)
+                }
+            }
+            askNext()
+            for await (index, answer) in group {
+                switch answer {
+                case .gives:
+                    group.cancelAll()
+                    return index
+                case .refuses:
+                    asked.remove(index)
+                    refused = min(refused ?? index, index)
+                case .silent:
+                    asked.remove(index)
+                    askNext()
+                case .late:
+                    if asked.contains(index) { askNext() }
+                }
+                // Nobody left to wait for, or the first refuses: the player tries the next one itself.
+                if asked.isEmpty || refused.map({ index in asked.allSatisfy { $0 > index } }) == true {
+                    group.cancelAll()
+                    return refused
+                }
+            }
+            return refused
+        }
+    }
+
+    private enum LinkAnswer { case gives, refuses, silent, late }
+
+    /// Two bytes of the video. The site's servers may take 20 seconds just to connect.
+    private nonisolated static func ask(_ url: URL) async -> LinkAnswer {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 40)
+        request.setValue("bytes=0-1", forHTTPHeaderField: "Range")
+        request.httpShouldHandleCookies = false
+        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request) else { return .silent }
+        bytes.task.cancel()
+        return (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } == true ? .gives : .refuses
     }
 
     private func observe(_ item: AVPlayerItem) {
@@ -380,9 +547,26 @@ final class PlayerController {
                 }
             }
         }
+        fullLength = 0
+        lengthObservation = !playsHLS ? nil : item.observe(\.duration, options: [.new]) { [weak self] item, _ in
+            let length = item.duration.seconds
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.lengthChanged(length, of: item) }
+            }
+        }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.itemDidFinish() }
+        }
+        // A piece of HLS that makes no video stops the player, with the item still ready.
+        if let brokenObserver { NotificationCenter.default.removeObserver(brokenObserver) }
+        brokenObserver = !playsHLS ? nil : NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.leaveHLS(because: "HLS broke off")
+                // Stopped, but not by the viewer: it shows as loading, not as a pause.
+                if self.isLeavingHLS { self.isLoading = true }
+            }
         }
     }
 
@@ -410,8 +594,10 @@ final class PlayerController {
             updateNowPlaying()
         case .failed:
             endRecovery()
-            if !usingFallback, let quality, quality.fallbackURL != nil {
-                play(quality, at: pendingSeek ?? currentPosition, fallback: true, autoplay: wantsToPlay)
+            if let quality, sourceIndex + 1 < quality.sources(format).count {
+                Self.log.error("Source \(self.sourceIndex) failed: \(item.error?.localizedDescription ?? "", privacy: .public); trying the next one")
+                // Where it is headed, too: a failed item reports 0:00 in the middle of a jump.
+                play(quality, at: position, source: sourceIndex + 1, autoplay: wantsToPlay)
             } else {
                 isLoading = false
                 errorMessage = (item.error ?? RezkaError.noStreams).localizedDescription
@@ -423,14 +609,18 @@ final class PlayerController {
 
     /// All loaded stretches together: after a jump ahead there are several.
     private func updateLoaded() {
+        watchWaiting()
         let duration = currentDuration
         guard duration > 0, let item = player.currentItem else { return }
         let ranges = item.loadedTimeRanges.map(\.timeRangeValue)
             .filter { $0.start.seconds.isFinite && $0.duration.seconds.isFinite && $0.duration.seconds > 0 }
         let seconds = ranges.map(\.duration.seconds).reduce(0, +)
-        // The last fraction of a second is often never reported as loaded.
-        let percent = seconds >= duration - 1 ? 100 : min(Int(seconds / duration * 100), 99)
-        if percent != loadedPercent { loadedPercent = percent }
+        // HLS keeps only a minute or two ahead: its share would hardly move, so it isn't told.
+        if !playsHLS {
+            // The last fraction of a second is often never reported as loaded.
+            let percent = seconds >= duration - 1 ? 100 : min(Int(seconds / duration * 100), 99)
+            if percent != loadedPercent { loadedPercent = percent }
+        }
         // To a thousandth of the length: finer than the seek bar can draw, and it redraws less often.
         let fractions = ranges.map { range -> ClosedRange<Double> in
             let start = (range.start.seconds / duration * 1000).rounded(.down) / 1000
@@ -443,6 +633,16 @@ final class PlayerController {
     private func itemDidFinish() {
         // The video of the episode before, while the next one is looked up.
         guard stream != nil else { return }
+        // A web page or nothing at all in place of the pieces ends HLS where they begin, its length the
+        // same as before. The last piece may be a little shorter than promised.
+        if playsHLS, currentDuration == 0 || currentPosition < currentDuration - 5 {
+            leaveHLS(because: "HLS ended at \(currentPosition) s of \(currentDuration)")
+        }
+        guard !isLeavingHLS else {
+            // Only the end of what had loaded: the rest is on its way.
+            isLoading = true
+            return
+        }
         guard !isPreviewClip else {
             // A premium-quality teaser ended: keep the episode unwatched.
             onClose?()
@@ -491,7 +691,8 @@ final class PlayerController {
 
     /// ← and → in the player: moves by `seconds` within the episode and adds the run up on screen.
     func seek(by seconds: Double) {
-        guard jump(to: (seekTarget ?? pendingSeek ?? currentPosition) + seconds) else { return }
+        // Not from the item's own time: it is 0:00 when HLS broke off before it got to its place.
+        guard jump(to: position + seconds) else { return }
         seekHint = (seekHint ?? 0) + seconds
         seekHintTask?.cancel()
         seekHintTask = Task { [weak self] in
@@ -571,6 +772,7 @@ final class PlayerController {
         guard !isTornDown else { return }
         // Paused, waiting or started again, possibly after a jump on the timeline: the frames start over.
         watchdog.reset()
+        watchWaiting()
         let playing = player.timeControlStatus != .paused
         if playing != isPlaying {
             isPlaying = playing
@@ -607,7 +809,9 @@ final class PlayerController {
         guard option != quality, !isLocked(option) else { return }
         resetRecovery()
         QualityPreference.current = option.label
-        play(option, at: seekTarget ?? currentPosition, autoplay: isPlaying)
+        // Not the item's own time: it is 0:00 while the video still loads. Nor `isPlaying`: a player
+        // that stopped by itself, for want of video, isn't paused.
+        play(option, at: position, autoplay: wantsToPlay)
     }
 
     /// `defaultRate` is what `play()` resumes at, so the speed survives pausing and the next episode.
@@ -990,12 +1194,24 @@ final class PlayerController {
     private var currentDuration: Double {
         guard stream != nil else { return 0 }
         let seconds = player.currentItem?.duration.seconds ?? 0
-        return seconds.isFinite ? seconds : 0
+        // HLS that loses pieces gets shorter; the film doesn't.
+        return seconds.isFinite ? max(seconds, playsHLS ? fullLength : 0) : 0
     }
 
     private func tick(_ time: Double) {
         guard stream != nil else { return }
-        if time.isFinite, seekTarget == nil, pendingSeek == nil, !isRecovering, time != position { position = time }
+        if seekTarget == nil, pendingSeek == nil, !isRecovering {
+            // Before the place is taken from the time: the plain file goes on from where this one came to.
+            if startsOver(at: time) {
+                leaveHLS(because: "HLS plays its last piece over")
+                // Not once more while a server is looked for: it ends here and shows as loading.
+                player.currentItem?.forwardPlaybackEndTime = CMTime(seconds: time + 0.1, preferredTimescale: 600)
+            }
+            playedTo = time
+        }
+        // Broken HLS falls back to where it was before the jump, or to 0:00, and the plain file is to
+        // take over from neither.
+        if time.isFinite, seekTarget == nil, pendingSeek == nil, !isRecovering, time != position, !isLeavingHLS || time > position { position = time }
         // Another quality or dub of the same episode has no length until it is ready: the old one
         // stays meanwhile. The next episode sets it to 0 itself.
         if currentDuration > 0, duration != currentDuration, !isRecovering { duration = currentDuration }
@@ -1036,8 +1252,8 @@ final class PlayerController {
 
     /// The picture froze while the sound went on: loads the video again, in this window, from where the
     /// picture stopped, so the seconds heard over the still are seen too. Speed, dub and subtitles stay.
-    /// The second try in a row goes to the other server when the site gave two; after three within two
-    /// minutes it stops and says so, rather than reloading over and over.
+    /// The second try in a row goes to the quality's next link when there is one; after three within
+    /// two minutes it stops and says so, rather than reloading over and over.
     private func recover(stoppedAt: Double?) {
         guard let quality else { return }
         let position = stoppedAt ?? max(currentPosition - FrozenVideoWatchdog.threshold * Double(speed), 0)
@@ -1052,13 +1268,13 @@ final class PlayerController {
             showsRecoveryNote = true
             return
         }
-        let fallback = recoveries.count >= 2 && quality.fallbackURL != nil ? !usingFallback : usingFallback
-        Self.log.notice("Picture frozen at \(position, privacy: .public) s; reloading, try \(self.recoveries.count), \(fallback ? "fallback" : "main", privacy: .public) server")
+        let source = recoveries.count >= 2 ? (sourceIndex + 1) % quality.sources(format).count : sourceIndex
+        Self.log.notice("Picture frozen at \(position, privacy: .public) s; reloading, try \(self.recoveries.count), source \(source)")
         // The same still for every try in a row: it is what the viewer last saw.
         if recoveryStill == nil { recoveryStill = watchdog.stillImage() }
         isRecovering = true
         framesSinceReload = 0
-        play(quality, at: position, fallback: fallback)
+        play(quality, at: position, source: source)
     }
 
     /// From the player view, as the window comes on screen or leaves it. Back on screen, the count starts
@@ -1259,9 +1475,9 @@ final class PlayerController {
                 // From where it is headed when it is still on its way to the place it resumes at.
                 let position = isStarting
                     ? self.loadingStart ?? self.savedPosition()
-                    : self.pendingSeek ?? self.seekTarget ?? self.currentPosition
+                    : self.position
                 // Paused stays paused.
-                let autoplay = self.isPlaying || isStarting
+                let autoplay = self.wantsToPlay || isStarting
                 // The old dub's place is saved under it before the new one takes over.
                 self.recordProgress(force: true)
                 // An episode still loading in the old dub would replace the new one when it came.
@@ -1335,6 +1551,7 @@ final class PlayerController {
         nowPlaying.stop()
         seekHintTask?.cancel()
         bufferingTask?.cancel()
+        waitTask?.cancel()
         clockTask?.cancel()
         waitingObservation = nil
         speedObservation = nil
@@ -1342,12 +1559,17 @@ final class PlayerController {
         volumeObservation = nil
         mutedObservation = nil
         if let timeObserver { player.removeTimeObserver(timeObserver) }
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        for observer in [endObserver, brokenObserver, rateObserver] {
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
         timeObserver = nil
         endObserver = nil
+        brokenObserver = nil
+        rateObserver = nil
         statusObservation = nil
         loadedObservation = nil
         sizeObservation = nil
+        lengthObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         updateKeepAwake()
@@ -1365,5 +1587,29 @@ final class PlayerController {
         if let awakeActivity { ProcessInfo.processInfo.endActivity(awakeActivity) }
         awakeActivity = options.isEmpty ? nil : ProcessInfo.processInfo.beginActivity(options: options, reason: "Video playback")
         awakeOptions = options
+    }
+}
+
+/// Tells of the jumps that the system player makes straight on the player, from its timeline and keys.
+/// Otherwise they are heard of only once they land, and a jump to a piece of HLS that never comes doesn't:
+/// the plain file would take over from the place before it. The controller's own jumps don't come here.
+private final class JumpNotingPlayer: AVPlayer {
+    /// Where the jump goes, and whether it is over: landed, broken off or replaced by another.
+    @MainActor var onJump: ((_ target: Double, _ isOver: Bool) -> Void)?
+
+    /// The system player calls this one, and not on the main thread.
+    override func seek(to time: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime, completionHandler: @escaping @Sendable (Bool) -> Void) {
+        tell(time.seconds, isOver: false)
+        super.seek(to: time, toleranceBefore: toleranceBefore, toleranceAfter: toleranceAfter) { [weak self] finished in
+            self?.tell(time.seconds, isOver: true)
+            completionHandler(finished)
+        }
+    }
+
+    private nonisolated func tell(_ target: Double, isOver: Bool) {
+        guard target.isFinite else { return }
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.onJump?(target, isOver) }
+        }
     }
 }

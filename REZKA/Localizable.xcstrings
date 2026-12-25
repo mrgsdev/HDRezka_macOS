@@ -7568,6 +7568,26 @@
         }
       }
     },
+    "Формат видео": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video Format"
+          }
+        }
+      }
+    },
+    "HLS загружает видео короткими частями. Если оно не откроется или зависнет, плеер сам включит MP4. Выбор действует со следующего видео.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HLS loads the video in short pieces. If it doesn’t open or gets stuck, the player switches to MP4 by itself. The choice applies from the next video."
+          }
+        }
+      }
+    },
     "Бывает, сервер не отдаёт часть видео: картинка застывает, а звук идёт дальше. Тогда плеер сам загрузит это место заново, в том же окне, со скоростью, озвучкой и субтитрами.": {
       "localizations": {
         "en": {

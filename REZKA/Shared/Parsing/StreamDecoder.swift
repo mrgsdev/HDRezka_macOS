@@ -65,16 +65,16 @@ enum StreamDecoder {
     /// Parses `[720p]https://a/720.mp4:hls:manifest.m3u8 or https://b/720.mp4,[1080p]...`.
     static func qualities(from decoded: String) -> [StreamQuality] {
         labeledEntries(in: decoded).compactMap { label, rawLabel, value in
-            let urls = value
+            let links = value
                 .components(separatedBy: " or ")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty && $0 != "null" }
-                .compactMap(progressiveURL)
             var unique: [URL] = []
-            for url in urls where !unique.contains(url) { unique.append(url) }
+            for url in links.compactMap(progressiveURL) where !unique.contains(url) { unique.append(url) }
             guard let first = unique.first else { return nil }
             return StreamQuality(label: label, url: first, fallbackURL: unique.dropFirst().first,
-                                 isPremium: rawLabel.contains("prem") || rawLabel.contains("<img"))
+                                 isPremium: rawLabel.contains("prem") || rawLabel.contains("<img"),
+                                 hlsURL: links.first { $0.contains(".m3u8") }.flatMap { URL(string: $0) })
         }
     }
 
@@ -87,7 +87,7 @@ enum StreamDecoder {
         }
     }
 
-    /// Prefers the plain `.mp4` file over the `:hls:manifest.m3u8` wrapper: it seeks reliably in AVPlayer.
+    /// The plain `.mp4` file behind the `:hls:manifest.m3u8` wrapper: it seeks reliably in AVPlayer.
     private static func progressiveURL(_ string: String) -> URL? {
         if let range = string.range(of: ".mp4") {
             return URL(string: String(string[..<range.upperBound]))

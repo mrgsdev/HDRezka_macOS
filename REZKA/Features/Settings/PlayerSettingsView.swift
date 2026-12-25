@@ -4,6 +4,7 @@ import SwiftUI
 struct PlayerSettingsView: View {
     @State private var style = PlayerStyle.current
     @State private var quality = QualityPreference.current
+    @AppStorage(VideoFormat.key) private var format = VideoFormat.mp4
     @AppStorage(FrozenVideoRecovery.key) private var recoversFrozenVideo = false
     @State private var subtitles = SubtitleLook.shared
 
@@ -41,9 +42,18 @@ struct PlayerSettingsView: View {
                     ForEach(QualityPreference.options, id: \.self) { Text(LocalizedStringKey($0)).tag($0) }
                 }
                 .onChange(of: quality) { _, value in QualityPreference.current = value }
-                Toggle("Восстанавливать застывшее видео", isOn: $recoversFrozenVideo)
+                Picker("Формат видео", selection: $format) {
+                    ForEach(VideoFormat.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
             } header: {
                 Text("Воспроизведение")
+            } footer: {
+                Text("HLS загружает видео короткими частями. Если оно не откроется или зависнет, плеер сам включит MP4. Выбор действует со следующего видео.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Восстанавливать застывшее видео", isOn: $recoversFrozenVideo)
             } footer: {
                 Text("Бывает, сервер не отдаёт часть видео: картинка застывает, а звук идёт дальше. Тогда плеер сам загрузит это место заново, в том же окне, со скоростью, озвучкой и субтитрами.")
                     .foregroundStyle(.secondary)
