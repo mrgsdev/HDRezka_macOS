@@ -161,7 +161,7 @@ struct SystemPlayerView: View {
             get: { controller.errorMessage != nil },
             set: { if !$0 { controller.errorMessage = nil } }
         )) {
-            Button("Закрыть", role: .cancel) { dismiss() }
+            Button("Закрыть", role: .cancel) { session.closeWindow() }
         } message: {
             Text(controller.errorMessage ?? "")
         }

@@ -26,11 +26,9 @@ final class PlayerPresenter {
             let next = PlayerStyle.current
             // Before the new one starts: the place it saves may be where the same title goes on from.
             session?.close()
-            if session != nil, style != next {
-                if let window {
-                    // With the message of a failure on it, `closeWindow` would leave it there, empty.
-                    if let message = window.attachedSheet { window.endSheet(message) }
-                    window.close()
+            if let session, style != next {
+                if window != nil {
+                    session.closeWindow()
                 } else {
                     // Not on screen yet.
                     closeWindow?(style)

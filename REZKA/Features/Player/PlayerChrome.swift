@@ -40,6 +40,15 @@ final class PlayerSession {
         controller.finish()
     }
 
+    /// Also with the message of a failure on the window: SwiftUI's own closing would leave it there, empty.
+    func closeWindow() {
+        guard let window else { return }
+        if let message = window.attachedSheet { window.endSheet(message) }
+        window.close()
+        // While the window is on its way into full screen, the first one only gets it there.
+        if window.isVisible { window.close() }
+    }
+
     func toggleFullScreen() {
         window?.toggleFullScreen(nil)
     }
