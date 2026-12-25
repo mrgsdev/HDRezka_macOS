@@ -26,6 +26,10 @@
   📺 <a href="https://github.com/mrgsdev/HDRezka_Apple_TV">Версия для Apple TV</a>
 </p>
 
+> **У вас macOS 12 Monterey, macOS 13 Ventura или macOS 14 Sonoma?** Скачайте
+> [REZKA для macOS 12, 13 и 14](https://github.com/mrgsdev/REZKA_macOS_12/releases/latest). Версия с этой страницы
+> работает только на macOS 15 Sequoia и новее.
+
 ---
 
 ## Коротко
